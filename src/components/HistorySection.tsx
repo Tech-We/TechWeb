@@ -61,13 +61,13 @@ export function HistorySection({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-6 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 break-words">
             Historial de Cobros & Exportar
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5 tabular-nums">
+          <p className="text-sm text-slate-500 mt-0.5 tabular-nums break-words">
             Se encontraron {filtered.length} registros · Total acumulado:{' '}
             <span className="font-semibold text-slate-900">{formatARS(totalFiltered)}</span>
           </p>
@@ -77,17 +77,17 @@ export function HistorySection({
           type="button"
           onClick={handleExport}
           disabled={exporting}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors max-w-full shrink-0"
         >
-          <FileSpreadsheet className="w-4 h-4" />
+          <FileSpreadsheet className="w-4 h-4 shrink-0" />
           <span>{exporting ? 'Generando...' : 'Exportar Excel'}</span>
         </button>
       </div>
 
       {/* Date Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 w-full sm:w-auto">
-          <div className="flex items-center justify-between sm:justify-start gap-2">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 w-full sm:w-auto min-w-0">
+          <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between sm:justify-start gap-1.5 sm:gap-2 min-w-0">
             <label htmlFor="hist-from" className="text-xs font-semibold text-slate-600 shrink-0">
               Desde:
             </label>
@@ -96,11 +96,11 @@ export function HistorySection({
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-600"
+              className="w-full sm:w-auto min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-600"
             />
           </div>
 
-          <div className="flex items-center justify-between sm:justify-start gap-2">
+          <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between sm:justify-start gap-1.5 sm:gap-2 min-w-0">
             <label htmlFor="hist-to" className="text-xs font-semibold text-slate-600 shrink-0">
               Hasta:
             </label>
@@ -109,7 +109,7 @@ export function HistorySection({
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-600"
+              className="w-full sm:w-auto min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-600"
             />
           </div>
         </div>
@@ -121,7 +121,7 @@ export function HistorySection({
               setDateFrom('');
               setDateTo('');
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Limpiar filtro</span>
@@ -130,7 +130,7 @@ export function HistorySection({
       </div>
 
       {/* Sales Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden min-w-0 w-full">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -168,7 +168,7 @@ export function HistorySection({
                       <td className="py-3.5 px-4 text-xs text-slate-500 tabular-nums whitespace-nowrap">
                         {formatearFechaCorta(v.fecha)}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-800">
+                      <td className="py-3.5 px-4 text-slate-800 min-w-[180px] max-w-sm break-words">
                         <span>{v.detalle}</span>
                         {isDup && (
                           <span

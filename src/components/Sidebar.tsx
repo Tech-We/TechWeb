@@ -6,6 +6,7 @@ import {
   Package,
   ShoppingCart,
   TrendingUp,
+  BookOpen,
   FileSpreadsheet,
   PanelLeftClose,
   PanelLeftOpen,
@@ -39,6 +40,7 @@ const NAV_ITEMS: Array<{
   {id: 'inventario', label: 'Inventario y Precios', icon: Package},
   {id: 'pos', label: 'Punto de Venta', icon: ShoppingCart},
   {id: 'balance', label: 'Balance y Ganancias', icon: TrendingUp},
+  {id: 'catalogo', label: 'Catálogo Clientes', icon: BookOpen},
   {id: 'excel', label: 'Historial & Exportar', icon: FileSpreadsheet},
 ];
 
@@ -61,7 +63,7 @@ export function Sidebar({
       )}
 
       <aside
-        className={`fixed top-0 left-0 z-50 h-[100dvh] bg-slate-900 text-slate-100 flex flex-col transition-all duration-200 border-r border-slate-800 ${
+        className={`fixed top-0 left-0 z-50 h-[100dvh] bg-slate-900 text-slate-100 flex flex-col transition-all duration-200 border-r border-slate-800 max-w-[85vw] md:max-w-none ${
           collapsed ? 'w-[72px]' : 'w-64'
         } ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >

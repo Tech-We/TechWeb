@@ -279,6 +279,112 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PublicCatalog": {
+      "title": "PublicCatalog",
+      "description": "Sanitized public storefront metadata for sharing an auto-updating customer product catalog (contains no user email or PII).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching catalogId.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Public storefront display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "description": "Store street address.",
+          "maxLength": 160
+        },
+        "contact": {
+          "type": "string",
+          "description": "Store WhatsApp/phone contact number.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "storeName",
+        "address",
+        "contact",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Sanitized customer-facing catalog product synchronized from inventory (strictly omits internal wholesale costo).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching catalogId.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "codigo": {
+          "type": "string",
+          "description": "Barcode or SKU string.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "nombre": {
+          "type": "string",
+          "description": "Product name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "categoria": {
+          "type": "string",
+          "description": "Product category.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "precio": {
+          "type": "number",
+          "description": "Public unit sale price in ARS."
+        },
+        "stock": {
+          "type": "number",
+          "description": "Available units in stock."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "codigo",
+        "nombre",
+        "categoria",
+        "precio",
+        "stock",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -305,6 +411,18 @@
         "$ref": "#/entities/SaleRecord"
       },
       "description": "User sales and receipt history."
+    },
+    "/catalogos/{catalogId}": {
+      "schema": {
+        "$ref": "#/entities/PublicCatalog"
+      },
+      "description": "Sanitized public storefront metadata readable by direct link (list disabled)."
+    },
+    "/catalogos/{catalogId}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/CatalogItem"
+      },
+      "description": "Sanitized public catalog items synchronized from owner inventory (no wholesale costs)."
     }
   }
 }

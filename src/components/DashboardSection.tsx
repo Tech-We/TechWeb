@@ -66,45 +66,45 @@ export function DashboardSection({
     : productosCriticos.slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-6 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 break-words">
             Panel Principal — TECH
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-500 mt-0.5 break-words">
             Gestión de servicio técnico, reparaciones, stock y punto de venta
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 max-w-full">
           <button
             type="button"
             onClick={() => onOpenScannerMode('ENTRADA')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors max-w-full"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Ingreso de Stock</span>
           </button>
           <button
             type="button"
             onClick={() => onOpenScannerMode('VENTA')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors max-w-full"
           >
-            <ShoppingBag className="w-4 h-4" />
+            <ShoppingBag className="w-4 h-4 shrink-0" />
             <span>Egreso / Venta</span>
           </button>
         </div>
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-3">
-          <div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 min-w-0">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-3 min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-slate-500 tracking-wide">
               Ventas de Hoy
             </p>
-            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">
+            <p className="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 tabular-nums break-words">
               {formatARS(ventasHoy)}
             </p>
             <p className="text-xs text-slate-500 mt-1">Cobros registrados hoy</p>
@@ -114,12 +114,12 @@ export function DashboardSection({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-3">
-          <div>
+        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-3 min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-slate-500 tracking-wide">
               Reparaciones Pendientes
             </p>
-            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">
+            <p className="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 tabular-nums break-words">
               {repPendientes}
             </p>
             <p className="text-xs text-amber-700 font-medium mt-1">
@@ -132,14 +132,14 @@ export function DashboardSection({
         </div>
 
         <div
-          className={`rounded-xl border p-5 flex items-start justify-between gap-3 transition-colors ${
+          className={`rounded-xl border p-5 flex items-start justify-between gap-3 transition-colors min-w-0 ${
             stockCritico > 0
               ? 'bg-red-50/40 border-red-300'
               : 'bg-white border-slate-200'
           }`}
         >
-          <div>
-            <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
               {stockCritico > 0 && (
                 <span
                   aria-hidden="true"
@@ -151,7 +151,7 @@ export function DashboardSection({
               </p>
             </div>
             <p
-              className={`text-2xl font-bold mt-1.5 tabular-nums ${
+              className={`text-xl sm:text-2xl font-bold mt-1.5 tabular-nums break-words ${
                 stockCritico > 0 ? 'text-red-600' : 'text-emerald-600'
               }`}
             >
@@ -178,12 +178,12 @@ export function DashboardSection({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-3">
-          <div>
+        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-3 min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-slate-500 tracking-wide">
               Ingresos del Mes
             </p>
-            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">
+            <p className="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 tabular-nums break-words">
               {formatARS(ingresosMes)}
             </p>
             <p className="text-xs text-slate-500 mt-1">Total acumulado mensual</p>
@@ -195,16 +195,16 @@ export function DashboardSection({
       </div>
 
       {/* Main Content Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-            <h2 className="text-base font-bold text-slate-900">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
+        <div className="lg:col-span-8 min-w-0 w-full bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <h2 className="text-base font-bold text-slate-900 min-w-0">
               Últimas Reparaciones Registradas
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('tecnico')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 whitespace-nowrap shrink-0"
             >
               <span>Ver todas</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -280,7 +280,7 @@ export function DashboardSection({
         <section
           role={stockCritico > 0 ? 'alert' : undefined}
           aria-live="polite"
-          className={`lg:col-span-4 rounded-xl overflow-hidden transition-colors ${
+          className={`lg:col-span-4 min-w-0 w-full rounded-xl overflow-hidden transition-colors ${
             stockCritico > 0
               ? 'bg-white border-2 border-red-300 shadow-sm'
               : 'bg-white border border-slate-200'

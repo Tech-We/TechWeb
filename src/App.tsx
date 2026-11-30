@@ -36,10 +36,13 @@ import {
   resetFirestoreCache,
 } from './utils/firebaseClient';
 import {
+  clearCatalogSyncCache,
+  ensurePublicCatalogDoc,
   ensureUserProfile,
   fetchUserCloudData,
   subscribeUserCloudData,
   syncCloudDatasetDiff,
+  syncFullPublicCatalog,
   type CloudDataset,
 } from './utils/firestoreDb';
 import {DashboardSection} from './components/DashboardSection';
@@ -49,6 +52,9 @@ import {InventorySection} from './components/InventorySection';
 import {PosSection} from './components/PosSection';
 import {BalanceSection} from './components/BalanceSection';
 import {HistorySection} from './components/HistorySection';
+import {CatalogSection} from './components/CatalogSection';
+import {PublicCatalogPage} from './components/PublicCatalogPage';
+import {getCatalogRouteFromLocation} from './utils/catalogPrint';
 import {
   ConfirmModal,
   EditSaleModal,
@@ -106,6 +112,10 @@ function writeGuestLocalFallback(state: AppState): void {
 }
 
 export default function App() {
+  const [catalogRouteUid, setCatalogRouteUid] = useState<string | null>(() =>
+    getCatalogRouteFromLocation(window.location.pathname, window.location.search),
+  );
+  const [catalogPreviewFromAdmin, setCatalogPreviewFromAdmin] = useState(false);
   const [legalRoute, setLegalRoute] = useState<LegalDocType | null>(() =>
     getLegalRouteFromPath(window.location.pathname),
   );
@@ -157,9 +167,17 @@ export default function App() {
     cloudUidRef.current = cloudUid;
   }, [cloudUid]);
 
-  // Browser history handling for /privacidad and /terminos
+  // Browser history handling for /privacidad, /terminos, and /catalogo/:uid
   useEffect(() => {
     const onPopState = () => {
+      const nextCatalogUid = getCatalogRouteFromLocation(
+        window.location.pathname,
+        window.location.search,
+      );
+      setCatalogRouteUid(nextCatalogUid);
+      if (!nextCatalogUid) {
+        setCatalogPreviewFromAdmin(false);
+      }
       setLegalRoute(getLegalRouteFromPath(window.location.pathname));
     };
     window.addEventListener('popstate', onPopState);
@@ -179,6 +197,19 @@ export default function App() {
       window.history.pushState(null, '', '/');
     }
     setLegalRoute(null);
+  }, []);
+
+  const navigateToCustomerCatalog = useCallback((uid: string) => {
+    setCatalogPreviewFromAdmin(true);
+    setCatalogRouteUid(uid);
+  }, []);
+
+  const navigateBackFromCustomerCatalog = useCallback(() => {
+    if (window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
+    setCatalogRouteUid(null);
+    setCatalogPreviewFromAdmin(false);
   }, []);
 
   // Scanner state
@@ -449,6 +480,8 @@ export default function App() {
               {productos: [], reparaciones: [], historial: []},
               initialData,
             );
+          } else {
+            await ensurePublicCatalogDoc(user.uid);
           }
           lastCloudDatasetRef.current = initialData;
           cloudUidRef.current = user.uid;
@@ -472,6 +505,7 @@ export default function App() {
             setWelcomeOpen(false);
             setConflictState({user, cloudData});
           } else {
+            await syncFullPublicCatalog(user.uid, cloudData.productos);
             lastCloudDatasetRef.current = cloudData;
             cloudUidRef.current = user.uid;
             sessionModeRef.current = 'cloud';
@@ -572,6 +606,7 @@ export default function App() {
         try {
           const restored = await enqueueCloudTask(async () => {
             const cloudData = await fetchUserCloudData(uid);
+            await syncFullPublicCatalog(uid, cloudData.productos);
             lastCloudDatasetRef.current = cloudData;
             return cloudData;
           });
@@ -618,38 +653,7 @@ export default function App() {
     pendingSavesRef.current = 0;
     saveQueueRef.current = Promise.resolve();
     lastCloudDatasetRef.current = {productos: [], reparaciones: [], historial: []};
-
-    setCloudUid(null);
-    setSessionMode('pending');
-
-    try {
-      await logoutGoogle();
-    } catch {
-      // Ignore Firebase Auth signOut errors
-    }
-
-    // Clear browser storage & Cache Storage
-    try {
-      localStorage.clear();
-    } catch {
-      // Ignore localStorage cleanup errors
-    }
-    try {
-      sessionStorage.clear();
-    } catch {
-      // Ignore sessionStorage cleanup errors
-    }
-    if (typeof window !== 'undefined' && 'caches' in window) {
-      try {
-        const cacheKeys = await window.caches.keys();
-        await Promise.all(cacheKeys.map((k) => window.caches.delete(k)));
-      } catch {
-        // Ignore Cache Storage cleanup errors
-      }
-    }
-
-    // Terminate, clear IndexedDB persistence, and immediately recreate active Firestore instance
-    await resetFirestoreCache();
+    clearCatalogSyncCache();
 
     setGoogleUser(null);
     setProductos([]);
@@ -673,11 +677,50 @@ export default function App() {
     setConflictState(null);
     setLoadError(null);
     setAuthError(null);
-    setAuthStatus(null);
     setActiveSection('panel');
     setSyncState('saved');
+    setCloudUid(null);
     setSessionMode('pending');
+
+    // Open welcome screen immediately so the viewport never flashes or hangs blank during cleanup
+    setAuthLoading(true);
+    setAuthStatus('Cerrando sesión...');
     setWelcomeOpen(true);
+
+    try {
+      await logoutGoogle();
+
+      // Clear browser storage & Cache Storage
+      try {
+        localStorage.clear();
+      } catch {
+        // Ignore localStorage cleanup errors
+      }
+      try {
+        sessionStorage.clear();
+      } catch {
+        // Ignore sessionStorage cleanup errors
+      }
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        try {
+          const cacheKeys = await window.caches.keys();
+          await Promise.all(
+            cacheKeys
+              .filter((k) => !k.startsWith('workbox-precache'))
+              .map((k) => window.caches.delete(k)),
+          );
+        } catch {
+          // Ignore Cache Storage cleanup errors
+        }
+      }
+
+      // Terminate, clear IndexedDB persistence, and immediately recreate active Firestore instance
+      await resetFirestoreCache();
+    } finally {
+      setAuthLoading(false);
+      setAuthStatus(null);
+      setWelcomeOpen(true);
+    }
 
     notify('info', 'Sesión cerrada y caché local eliminada.');
   };
@@ -695,6 +738,16 @@ export default function App() {
     setSessionMode('cloud');
     setSyncState('saved');
     setConflictState(null);
+    void enqueueCloudTask(() =>
+      syncFullPublicCatalog(user.uid, cloudData.productos),
+    ).catch((err) => {
+      notify(
+        'error',
+        err instanceof Error
+          ? err.message
+          : 'No se pudo sincronizar el catálogo público.',
+      );
+    });
     notify('success', `Datos cargados desde tu cuenta (${user.email}).`);
   };
 
@@ -706,6 +759,7 @@ export default function App() {
       const localData: CloudDataset = {productos, reparaciones, historial};
       await enqueueCloudTask(async () => {
         await syncCloudDatasetDiff(user.uid, cloudData, localData);
+        await syncFullPublicCatalog(user.uid, localData.productos);
         lastCloudDatasetRef.current = localData;
       });
       cloudUidRef.current = user.uid;
@@ -1236,6 +1290,16 @@ export default function App() {
     }
   };
 
+  // Public Customer Catalog Route (/catalogo/:uid) accessible without login
+  if (catalogRouteUid) {
+    return (
+      <PublicCatalogPage
+        catalogUid={catalogRouteUid}
+        onBack={catalogPreviewFromAdmin ? navigateBackFromCustomerCatalog : undefined}
+      />
+    );
+  }
+
   // Public Legal Routes (/privacidad & /terminos) accessible without login
   if (legalRoute) {
     return (
@@ -1248,7 +1312,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 relative overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50 text-slate-900 relative overflow-x-clip">
       {sessionMode !== 'pending' && (
         <>
           <Logo3DBackground sidebarCollapsed={sidebarCollapsed} />
@@ -1268,25 +1332,25 @@ export default function App() {
             }`}
           >
             {/* Mobile Header */}
-            <header className="md:hidden sticky top-0 z-30 bg-slate-900 text-white px-4 h-14 flex items-center justify-between border-b border-slate-800">
+            <header className="md:hidden sticky top-0 z-30 bg-slate-900 text-white px-4 h-14 flex items-center justify-between gap-2 border-b border-slate-800">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="p-2 -ml-2 rounded-lg text-slate-200 hover:bg-slate-800"
+                className="p-2 -ml-2 rounded-lg text-slate-200 hover:bg-slate-800 shrink-0"
                 aria-label="Abrir menú"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <img
                   src={TECH_LOGO_PATH}
                   alt="TECH"
                   referrerPolicy="no-referrer"
-                  className="w-7 h-7 rounded object-cover bg-slate-950"
+                  className="w-7 h-7 rounded object-cover bg-slate-950 shrink-0"
                 />
-                <span className="text-sm font-bold tracking-wide text-teal-400">TECH</span>
+                <span className="text-sm font-bold tracking-wide text-teal-400 truncate">TECH</span>
               </div>
-              <div className="w-9" aria-hidden="true" />
+              <div className="w-9 shrink-0" aria-hidden="true" />
             </header>
 
             <main className="relative z-10 flex-1 min-w-0 p-3.5 sm:p-6 lg:p-8 pb-20 max-w-7xl w-full mx-auto">
@@ -1360,6 +1424,7 @@ export default function App() {
                         setProductModalOpen(true);
                       }}
                       onDeleteProduct={handleRequestDeleteProduct}
+                      onOpenCatalog={() => setActiveSection('catalogo')}
                       onNotify={notify}
                     />
                   )}
@@ -1389,6 +1454,24 @@ export default function App() {
                       productos={productos}
                       reparaciones={reparaciones}
                       historial={historial}
+                    />
+                  )}
+
+                  {activeSection === 'catalogo' && (
+                    <CatalogSection
+                      productos={productos}
+                      sessionMode={sessionMode}
+                      cloudUid={cloudUid}
+                      onRequestGoogleLogin={() => {
+                        setAuthError(null);
+                        setWelcomeOpen(true);
+                      }}
+                      onOpenCustomerView={() => {
+                        if (cloudUid) {
+                          navigateToCustomerCatalog(cloudUid);
+                        }
+                      }}
+                      onNotify={notify}
                     />
                   )}
 
@@ -1484,7 +1567,7 @@ export default function App() {
       )}
 
       <WelcomeAuthModal
-        open={welcomeOpen}
+        open={welcomeOpen || (sessionMode === 'pending' && conflictState === null)}
         canDismiss={sessionMode !== 'pending'}
         loading={authLoading}
         statusMessage={authStatus}

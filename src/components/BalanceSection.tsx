@@ -82,56 +82,56 @@ export function BalanceSection({
   const gananciaNetaTotal = gananciaProductos + gananciaReparaciones;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-6 min-w-0">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 break-words">
           Balance y Ganancias
         </h1>
-        <p className="text-sm text-slate-500 mt-0.5">
+        <p className="text-sm text-slate-500 mt-0.5 break-words">
           Inversiones, costos de repuestos y ganancias netas reales
         </p>
       </div>
 
       {/* 3 Summary KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-w-0">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 min-w-0">
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
             Total Invertido (Stock + Repuestos)
           </p>
-          <p className="text-2xl font-bold text-red-600 mt-2 tabular-nums">
+          <p className="text-xl sm:text-2xl font-bold text-red-600 mt-2 tabular-nums break-words">
             {formatARS(totalInvertido)}
           </p>
-          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+          <p className="text-xs text-slate-500 mt-1 tabular-nums break-words">
             Stock actual: {formatARS(inversionStock, false)} · Taller:{' '}
             {formatARS(costoRepuestosTaller, false)}
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 min-w-0">
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
             Total Ingresos (Ventas + Reparaciones)
           </p>
-          <p className="text-2xl font-bold text-slate-900 mt-2 tabular-nums">
+          <p className="text-xl sm:text-2xl font-bold text-slate-900 mt-2 tabular-nums break-words">
             {formatARS(totalIngresos)}
           </p>
-          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+          <p className="text-xs text-slate-500 mt-1 tabular-nums break-words">
             Productos: {formatARS(ingresoProductos, false)} · Taller:{' '}
             {formatARS(ingresosReparaciones, false)}
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 min-w-0">
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
             Ganancia Neta Total
           </p>
           <p
-            className={`text-2xl font-bold mt-2 tabular-nums ${
+            className={`text-xl sm:text-2xl font-bold mt-2 tabular-nums break-words ${
               gananciaNetaTotal >= 0 ? 'text-emerald-600' : 'text-red-600'
             }`}
           >
             {formatARS(gananciaNetaTotal)}
           </p>
-          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+          <p className="text-xs text-slate-500 mt-1 tabular-nums break-words">
             Ventas: {formatARS(gananciaProductos, false)} · Taller:{' '}
             {formatARS(gananciaReparaciones, false)}
           </p>
@@ -139,10 +139,10 @@ export function BalanceSection({
       </div>
 
       {/* Desglose Reparaciones */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-          <Wrench className="w-4 h-4 text-amber-600" />
-          <h2 className="text-base font-bold text-slate-900">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden min-w-0 w-full">
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex items-center gap-2 min-w-0">
+          <Wrench className="w-4 h-4 text-amber-600 shrink-0" />
+          <h2 className="text-base font-bold text-slate-900 break-words">
             Desglose de Servicio Técnico (Reparaciones)
           </h2>
         </div>
@@ -215,15 +215,15 @@ export function BalanceSection({
       </div>
 
       {/* Desglose Inventario y Ventas de Productos */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200">
-          <div className="flex items-center gap-2">
-            <Package className="w-4 h-4 text-teal-600" />
-            <h2 className="text-base font-bold text-slate-900">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden min-w-0 w-full">
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Package className="w-4 h-4 text-teal-600 shrink-0" />
+            <h2 className="text-base font-bold text-slate-900 break-words">
               Desglose de Inventario y Ventas de Productos
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5 break-words">
             Incluye todo lo vendido por Punto de Venta y por Escáner. La ganancia es lo
             cobrado menos el costo de las unidades vendidas.
           </p>

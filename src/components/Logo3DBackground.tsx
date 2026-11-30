@@ -2,10 +2,14 @@ import {useEffect, useRef, useState} from 'react';
 import {prepararLogoWatermark} from '../utils/thermalPrint';
 
 interface Logo3DBackgroundProps {
-  sidebarCollapsed: boolean;
+  sidebarCollapsed?: boolean;
+  fullScreen?: boolean;
 }
 
-export function Logo3DBackground({sidebarCollapsed}: Logo3DBackgroundProps) {
+export function Logo3DBackground({
+  sidebarCollapsed = false,
+  fullScreen = false,
+}: Logo3DBackgroundProps) {
   const [logoSrc, setLogoSrc] = useState<string | null>(null);
   const [tilt, setTilt] = useState<{rx: number; ry: number}>({rx: -10, ry: 15});
   const rafRef = useRef<number | null>(null);
@@ -52,12 +56,16 @@ export function Logo3DBackground({sidebarCollapsed}: Logo3DBackgroundProps) {
 
   if (!logoSrc) return null;
 
+  const offsetClass = fullScreen
+    ? 'left-0'
+    : sidebarCollapsed
+      ? 'left-0 md:left-[72px]'
+      : 'left-0 md:left-64';
+
   return (
     <div
       aria-hidden="true"
-      className={`tech-3d-watermark pointer-events-none select-none fixed inset-y-0 right-0 left-0 z-0 flex items-center justify-center overflow-hidden transition-[left] duration-200 print:hidden ${
-        sidebarCollapsed ? 'md:left-[72px]' : 'md:left-64'
-      }`}
+      className={`tech-3d-watermark pointer-events-none select-none fixed inset-y-0 right-0 z-0 flex items-center justify-center overflow-hidden transition-[left] duration-200 print:hidden ${offsetClass}`}
     >
       <div
         className="relative w-[320px] sm:w-[460px] lg:w-[540px] max-w-[82vw] aspect-[873/515] transition-transform duration-300 ease-out"

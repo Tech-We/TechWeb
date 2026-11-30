@@ -38,6 +38,8 @@ export const TICKET_CSS = `
     width: 100%;
     max-width: 300px;
     margin: 0 auto;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
   }
   .tech-ticket-header {
     text-align: center;
@@ -83,8 +85,9 @@ export const TICKET_CSS = `
   }
   .tech-ticket-row {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 8px;
+    gap: 4px 8px;
     margin-bottom: 2px;
   }
   .tech-ticket-divider {
@@ -95,6 +98,7 @@ export const TICKET_CSS = `
     width: 100%;
     border-collapse: collapse;
     font-size: 10.5px;
+    table-layout: fixed;
   }
   .tech-ticket-items th {
     text-align: left;
@@ -107,6 +111,7 @@ export const TICKET_CSS = `
   .tech-ticket-items td {
     padding: 4px 0;
     vertical-align: top;
+    overflow-wrap: anywhere;
   }
   .tech-ticket-right {
     text-align: right;

@@ -39,14 +39,14 @@ export function ToastContainer({toasts, onDismiss}: ToastContainerProps) {
         return (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 shadow-lg text-sm text-slate-800 ${borderClass}`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 shadow-lg text-sm text-slate-800 max-w-full overflow-hidden ${borderClass}`}
           >
-            <div className="mt-0.5">{icon}</div>
-            <p className="flex-1 font-medium leading-snug">{t.text}</p>
+            <div className="mt-0.5 shrink-0">{icon}</div>
+            <p className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] font-medium leading-snug">{t.text}</p>
             <button
               type="button"
               onClick={() => onDismiss(t.id)}
-              className="text-slate-400 hover:text-slate-600 transition-colors p-0.5"
+              className="text-slate-400 hover:text-slate-600 transition-colors p-0.5 shrink-0"
               aria-label="Cerrar notificación"
             >
               <X className="w-4 h-4" />

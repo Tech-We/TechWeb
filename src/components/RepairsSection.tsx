@@ -55,55 +55,55 @@ export function RepairsSection({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-6 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 break-words">
             Servicio Técnico
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 max-w-full">
           <button
             type="button"
             onClick={onNewRepair}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors max-w-full"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Ingresar Dispositivo</span>
           </button>
           <button
             type="button"
             onClick={handleExportExcel}
             disabled={exporting}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-semibold transition-colors max-w-full"
           >
-            <FileSpreadsheet className="w-4 h-4 text-teal-700" />
+            <FileSpreadsheet className="w-4 h-4 text-teal-700 shrink-0" />
             <span>{exporting ? 'Generando...' : 'Exportar Excel'}</span>
           </button>
         </div>
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 min-w-0">
+        <div className="relative flex-1 md:max-w-md min-w-0">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar por N° orden, cliente, teléfono o equipo..."
-            className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
+            className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
           />
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg max-w-full">
           {(['TODOS', 'En Reparación', 'Listo para Entregar', 'Retirado'] as const).map(
             (tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors max-w-full ${
                   statusFilter === tab
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -117,7 +117,7 @@ export function RepairsSection({
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden min-w-0 w-full">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -150,14 +150,14 @@ export function RepairsSection({
                       <td className="py-3.5 px-4 text-xs text-slate-500 tabular-nums whitespace-nowrap">
                         {r.fecha}
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 max-w-[200px] break-words">
                         <div className="font-semibold text-slate-900">{r.cliente}</div>
                         <div className="text-xs text-slate-500 tabular-nums">
                           {r.telefono || '-'}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-900">{r.equipo}</td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs">
+                      <td className="py-3.5 px-4 font-medium text-slate-900 max-w-[220px] break-words">{r.equipo}</td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs break-words">
                         <span className="line-clamp-2">{r.falla || 'Revisión técnica'}</span>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">

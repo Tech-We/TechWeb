@@ -381,16 +381,16 @@ export function PosSection({
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-6 min-w-0">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 break-words">
           Punto de Venta
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
         {/* Left Catalog */}
-        <div className="lg:col-span-8 space-y-4">
+        <div className="lg:col-span-8 min-w-0 w-full space-y-4">
           {/* Segmented Switch */}
           <div className="bg-white p-1.5 rounded-xl border border-slate-200 grid grid-cols-2 gap-1.5">
             <button
@@ -430,7 +430,7 @@ export function PosSection({
               </label>
             </div>
 
-            <div className="flex items-stretch rounded-lg border-2 border-teal-600 overflow-hidden bg-white">
+            <div className="flex items-stretch rounded-lg border-2 border-teal-600 overflow-hidden bg-white min-w-0 w-full">
               <div className="flex items-center pl-2.5 sm:pl-3 text-teal-600 shrink-0">
                 <ScanBarcode className="w-5 h-5" />
               </div>
@@ -448,7 +448,7 @@ export function PosSection({
               <button
                 type="button"
                 onClick={handleManualBarcodeSubmit}
-                className="px-3 bg-teal-50 hover:bg-teal-100 text-teal-800 border-l border-teal-100 transition-colors"
+                className="px-3 bg-teal-50 hover:bg-teal-100 text-teal-800 border-l border-teal-100 transition-colors shrink-0"
                 title="Buscar código"
                 aria-label="Buscar código"
               >
@@ -457,7 +457,7 @@ export function PosSection({
               <button
                 type="button"
                 onClick={toggleCameraPOS}
-                className="inline-flex items-center gap-1.5 px-3.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0"
               >
                 {cameraActive ? (
                   <>
@@ -474,14 +474,14 @@ export function PosSection({
             </div>
 
             {cameraActive && (
-              <div className="rounded-xl bg-slate-900 text-white p-3 space-y-2">
+              <div className="rounded-xl bg-slate-900 text-white p-3 space-y-2 min-w-0 overflow-hidden">
                 <div
                   id="pos-qr-reader"
                   className="w-full max-w-sm mx-auto overflow-hidden rounded-lg"
                 />
                 {zoomCap && (
-                  <div className="flex items-center gap-2 max-w-sm mx-auto text-xs">
-                    <div className="flex items-center gap-2 flex-1">
+                  <div className="flex items-center gap-2 max-w-sm mx-auto text-xs min-w-0">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
                       <ZoomIn className="w-4 h-4 text-teal-400 shrink-0" />
                       <input
                         type="range"
@@ -490,20 +490,20 @@ export function PosSection({
                         step={zoomCap.step}
                         value={zoomVal}
                         onChange={(e) => handleZoomChangePOS(parseFloat(e.target.value))}
-                        className="flex-1 accent-teal-500"
+                        className="flex-1 min-w-0 accent-teal-500"
                       />
-                      <span className="font-mono w-10 text-right tabular-nums">
+                      <span className="font-mono w-10 text-right tabular-nums shrink-0">
                         {zoomVal.toFixed(1)}x
                       </span>
                     </div>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-                  <span>Apunte al código: cada lectura se suma al carrito.</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1">
+                  <span className="min-w-0 break-words">Apunte al código: cada lectura se suma al carrito.</span>
                   <button
                     type="button"
                     onClick={stopCameraPOS}
-                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold"
+                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0"
                   >
                     Cerrar cámara
                   </button>
@@ -513,7 +513,7 @@ export function PosSection({
 
             {lastScanStatus && (
               <p
-                className={`text-xs font-medium ${
+                className={`text-xs font-medium break-words ${
                   lastScanStatus.ok ? 'text-emerald-700' : 'text-red-600'
                 }`}
               >
@@ -521,14 +521,14 @@ export function PosSection({
               </p>
             )}
 
-            <div className="relative">
+            <div className="relative min-w-0">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por nombre, código o N° de orden..."
-                className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
+                className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
               />
             </div>
           </div>
@@ -540,30 +540,30 @@ export function PosSection({
                 No se encontraron repuestos o accesorios.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 min-w-0">
                 {filteredProducts.map((p) => (
                   <button
                     key={p.codigo}
                     type="button"
                     onClick={() => addProductToCart(p)}
                     disabled={p.stock <= 0}
-                    className={`text-left bg-white rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
+                    className={`w-full min-w-0 overflow-hidden text-left bg-white rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
                       p.stock <= 0
                         ? 'border-slate-200 opacity-55 cursor-not-allowed'
                         : 'border-slate-200 hover:border-teal-500 hover:bg-teal-50/20 cursor-pointer'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1.5">
-                        <span>{p.categoria}</span>
-                        <span className="font-mono">#{p.codigo}</span>
+                    <div className="w-full min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1.5 min-w-0">
+                        <span className="truncate min-w-0">{p.categoria}</span>
+                        <span className="font-mono shrink-0 max-w-[45%] truncate">#{p.codigo}</span>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                      <h3 className="text-sm font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
                         {p.nombre}
                       </h3>
                     </div>
 
-                    <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
+                    <div className="w-full flex flex-wrap items-baseline justify-between gap-2 pt-2 border-t border-slate-100 min-w-0">
                       <span
                         className={`text-xs font-semibold tabular-nums ${
                           p.stock <= 2 ? 'text-red-600' : 'text-slate-500'
@@ -571,7 +571,7 @@ export function PosSection({
                       >
                         Stock: {p.stock} un.
                       </span>
-                      <span className="text-base font-bold text-teal-700 tabular-nums">
+                      <span className="text-base font-bold text-teal-700 tabular-nums break-words">
                         {formatARS(p.precio, false)}
                       </span>
                     </div>
@@ -584,7 +584,7 @@ export function PosSection({
               No hay reparaciones pendientes de cobro.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
               {pendingRepairs.map((r) => {
                 const saldo = Math.max(0, (r.presupuesto || 0) - (r.senia || 0));
                 return (
@@ -592,26 +592,26 @@ export function PosSection({
                     key={r.id}
                     type="button"
                     onClick={() => addRepairToCart(r)}
-                    className="text-left bg-white rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50/20 p-4 transition-colors flex flex-col justify-between gap-3"
+                    className="w-full min-w-0 overflow-hidden text-left bg-white rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50/20 p-4 transition-colors flex flex-col justify-between gap-3"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
-                        <span className="font-mono font-bold text-slate-900">
+                    <div className="w-full min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5 min-w-0">
+                        <span className="font-mono font-bold text-slate-900 truncate">
                           {r.n_orden}
                         </span>
-                        <span className="font-semibold text-amber-700">{r.estado}</span>
+                        <span className="font-semibold text-amber-700 shrink-0">{r.estado}</span>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900">{r.equipo}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <h3 className="text-sm font-bold text-slate-900 break-words [overflow-wrap:anywhere]">{r.equipo}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5 break-words [overflow-wrap:anywhere]">
                         {r.cliente} · Presupuesto {formatARS(r.presupuesto, false)} (Seña{' '}
                         {formatARS(r.senia, false)})
                       </p>
                     </div>
-                    <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
+                    <div className="w-full flex flex-wrap items-baseline justify-between gap-2 pt-2 border-t border-slate-100 min-w-0">
                       <span className="text-xs font-medium text-slate-500">
                         Saldo a cobrar
                       </span>
-                      <span className="text-base font-bold text-teal-700 tabular-nums">
+                      <span className="text-base font-bold text-teal-700 tabular-nums break-words">
                         {formatARS(saldo, false)}
                       </span>
                     </div>
@@ -623,8 +623,8 @@ export function PosSection({
         </div>
 
         {/* Right Sticky Cart */}
-        <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 lg:sticky lg:top-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div className="lg:col-span-4 min-w-0 w-full bg-white rounded-xl border border-slate-200 p-4 sm:p-5 lg:sticky lg:top-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 min-w-0">
             <div className="flex items-center gap-2">
               <ShoppingCart className="w-4 h-4 text-teal-600" />
               <h2 className="text-base font-bold text-slate-900">Carrito de Cobro</h2>
@@ -702,13 +702,13 @@ export function PosSection({
             )}
           </div>
 
-          <div className="border-t border-slate-200 pt-3 space-y-2.5 text-sm">
-            <div className="flex items-center justify-between text-slate-600">
+          <div className="border-t border-slate-200 pt-3 space-y-2.5 text-sm min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 min-w-0">
               <span>Subtotal</span>
-              <span className="font-semibold tabular-nums">{formatARS(subtotal)}</span>
+              <span className="font-semibold tabular-nums break-words">{formatARS(subtotal)}</span>
             </div>
 
-            <div className="flex items-center justify-between text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 min-w-0">
               <label htmlFor="pos-discount">Descuento ($)</label>
               <input
                 id="pos-discount"
@@ -717,13 +717,13 @@ export function PosSection({
                 step="0.01"
                 value={descuentoStr}
                 onChange={(e) => setDescuentoStr(e.target.value)}
-                className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-right font-semibold tabular-nums text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-28 max-w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-right font-semibold tabular-nums text-slate-900 focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-base font-bold text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-base font-bold text-slate-900 min-w-0">
               <span>Total a Cobrar</span>
-              <span className="text-xl text-teal-700 tabular-nums">{formatARS(total)}</span>
+              <span className="text-lg sm:text-xl text-teal-700 tabular-nums break-words">{formatARS(total)}</span>
             </div>
           </div>
 

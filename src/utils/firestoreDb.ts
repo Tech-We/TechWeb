@@ -13,9 +13,20 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import type {Product, RepairOrder, RepairStatus, SaleItem, SaleRecord} from '../types';
+import type {
+  CatalogProductItem,
+  Product,
+  PublicCatalogMeta,
+  RepairOrder,
+  RepairStatus,
+  SaleItem,
+  SaleRecord,
+} from '../types';
 import {getActiveDb} from './firebaseClient';
 import {handleFirestoreError, OperationType} from './firestoreErrors';
+import {STORE_ADDRESS, STORE_CONTACT} from './thermalPrint';
+
+export const DEFAULT_CATALOG_STORE_NAME = 'TECH — Servicio Técnico Especializado';
 
 export interface CloudDataset {
   productos: Product[];
@@ -70,6 +81,51 @@ function buildProductPayload(uid: string, p: Product, includeCreateFields: boole
     };
   }
   return base;
+}
+
+export function sanitizeProductForPublicCatalog(p: Product): CatalogProductItem {
+  return {
+    codigo: String(p.codigo).slice(0, 64),
+    nombre: String(p.nombre || 'Producto').slice(0, 160),
+    categoria: String(p.categoria || 'Repuestos').slice(0, 80),
+    precio: Math.max(0, Number(p.precio) || 0),
+    stock: Math.max(0, Number(p.stock) || 0),
+  };
+}
+
+function buildCatalogItemPayload(
+  uid: string,
+  p: Product,
+  includeCreateFields: boolean,
+): Record<string, unknown> {
+  const clean = sanitizeProductForPublicCatalog(p);
+  const base = {
+    nombre: clean.nombre,
+    categoria: clean.categoria,
+    precio: clean.precio,
+    stock: clean.stock,
+    updatedAt: serverTimestamp(),
+  };
+  if (includeCreateFields) {
+    return {
+      ownerUid: uid,
+      codigo: clean.codigo,
+      ...base,
+      createdAt: serverTimestamp(),
+    };
+  }
+  return base;
+}
+
+function catalogFieldsDiffer(a: Product, b: Product): boolean {
+  const ca = sanitizeProductForPublicCatalog(a);
+  const cb = sanitizeProductForPublicCatalog(b);
+  return (
+    ca.nombre !== cb.nombre ||
+    ca.categoria !== cb.categoria ||
+    ca.precio !== cb.precio ||
+    ca.stock !== cb.stock
+  );
 }
 
 function buildRepairPayload(uid: string, r: RepairOrder, includeCreateFields: boolean) {
@@ -365,6 +421,267 @@ function stableStringify(obj: unknown): string {
   });
 }
 
+const ensuredCatalogUids = new Set<string>();
+const syncedCatalogUids = new Set<string>();
+const syncedCatalogItemIdsByUid = new Map<string, Set<string>>();
+
+export function clearCatalogSyncCache(): void {
+  ensuredCatalogUids.clear();
+  syncedCatalogUids.clear();
+  syncedCatalogItemIdsByUid.clear();
+}
+
+function mapDocToCatalogItem(data: Record<string, unknown>): CatalogProductItem {
+  return {
+    codigo: String(data.codigo ?? ''),
+    nombre: String(data.nombre ?? ''),
+    categoria: String(data.categoria ?? 'Repuestos'),
+    precio: Math.max(0, Number(data.precio) || 0),
+    stock: Math.max(0, Number(data.stock) || 0),
+  };
+}
+
+function mapDocToCatalogMeta(
+  catalogUid: string,
+  data: Record<string, unknown>,
+): PublicCatalogMeta {
+  const rawUpdated = data.updatedAt as {toMillis?: () => number} | undefined;
+  return {
+    ownerUid: String(data.ownerUid ?? catalogUid),
+    storeName: String(data.storeName ?? DEFAULT_CATALOG_STORE_NAME),
+    address: String(data.address ?? STORE_ADDRESS),
+    contact: String(data.contact ?? STORE_CONTACT),
+    updatedAtMs:
+      rawUpdated && typeof rawUpdated.toMillis === 'function'
+        ? rawUpdated.toMillis()
+        : undefined,
+  };
+}
+
+export async function ensurePublicCatalogDoc(
+  uid: string,
+  metaUpdate?: Partial<Pick<PublicCatalogMeta, 'storeName' | 'address' | 'contact'>>,
+): Promise<void> {
+  if (!metaUpdate && ensuredCatalogUids.has(uid)) return;
+  const firestore = getActiveDb();
+  const catalogRef = doc(firestore, 'catalogos', uid);
+  const path = `catalogos/${uid}`;
+  try {
+    const snap = await getDoc(catalogRef);
+
+    if (!snap.exists()) {
+      const storeName = String(
+        metaUpdate?.storeName || DEFAULT_CATALOG_STORE_NAME,
+      ).slice(0, 120);
+      const address = String(metaUpdate?.address ?? STORE_ADDRESS).slice(0, 160);
+      const contact = String(metaUpdate?.contact ?? STORE_CONTACT).slice(0, 40);
+      await setDoc(catalogRef, {
+        ownerUid: uid,
+        storeName: storeName || DEFAULT_CATALOG_STORE_NAME,
+        address,
+        contact,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (metaUpdate) {
+      const existingData = snap.data() as Record<string, unknown>;
+      const nextStoreName = String(
+        metaUpdate.storeName ?? existingData.storeName ?? DEFAULT_CATALOG_STORE_NAME,
+      ).slice(0, 120);
+      const nextAddress = String(
+        metaUpdate.address ?? existingData.address ?? STORE_ADDRESS,
+      ).slice(0, 160);
+      const nextContact = String(
+        metaUpdate.contact ?? existingData.contact ?? STORE_CONTACT,
+      ).slice(0, 40);
+      await updateDoc(catalogRef, {
+        storeName: nextStoreName || DEFAULT_CATALOG_STORE_NAME,
+        address: nextAddress,
+        contact: nextContact,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    ensuredCatalogUids.add(uid);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchPublicCatalogMeta(
+  catalogUid: string,
+): Promise<PublicCatalogMeta | null> {
+  if (!VALID_ID_RE.test(catalogUid)) return null;
+  const firestore = getActiveDb();
+  const path = `catalogos/${catalogUid}`;
+  try {
+    const snap = await getDoc(doc(firestore, 'catalogos', catalogUid));
+    if (!snap.exists()) return null;
+    return mapDocToCatalogMeta(catalogUid, snap.data() as Record<string, unknown>);
+  } catch (err) {
+    return handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function syncFullPublicCatalog(
+  uid: string,
+  productos: Product[],
+): Promise<void> {
+  const firestore = getActiveDb();
+  await ensurePublicCatalogDoc(uid);
+
+  type Op =
+    | {kind: 'set'; ref: ReturnType<typeof doc>; data: Record<string, unknown>}
+    | {kind: 'update'; ref: ReturnType<typeof doc>; data: Record<string, unknown>}
+    | {kind: 'delete'; ref: ReturnType<typeof doc>};
+
+  try {
+    const existingSnap = await getDocs(
+      query(
+        collection(firestore, 'catalogos', uid, 'items'),
+        where('ownerUid', '==', uid),
+      ),
+    );
+
+    const existingByDocId = new Map<string, CatalogProductItem>();
+    existingSnap.docs.forEach((d) => {
+      existingByDocId.set(d.id, mapDocToCatalogItem(d.data() as Record<string, unknown>));
+    });
+
+    const desiredByDocId = new Map<string, Product>();
+    productos.forEach((p) => {
+      desiredByDocId.set(productDocId(p.codigo), p);
+    });
+
+    const ops: Op[] = [];
+
+    existingByDocId.forEach((_, docId) => {
+      if (!desiredByDocId.has(docId)) {
+        ops.push({
+          kind: 'delete',
+          ref: doc(firestore, 'catalogos', uid, 'items', docId),
+        });
+      }
+    });
+
+    desiredByDocId.forEach((prod, docId) => {
+      const existingItem = existingByDocId.get(docId);
+      const ref = doc(firestore, 'catalogos', uid, 'items', docId);
+      if (!existingItem) {
+        ops.push({
+          kind: 'set',
+          ref,
+          data: buildCatalogItemPayload(uid, prod, true),
+        });
+      } else {
+        const cleanDesired = sanitizeProductForPublicCatalog(prod);
+        if (
+          existingItem.nombre !== cleanDesired.nombre ||
+          existingItem.categoria !== cleanDesired.categoria ||
+          existingItem.precio !== cleanDesired.precio ||
+          existingItem.stock !== cleanDesired.stock
+        ) {
+          ops.push({
+            kind: 'update',
+            ref,
+            data: buildCatalogItemPayload(uid, prod, false),
+          });
+        }
+      }
+    });
+
+    if (ops.length > 0) {
+      ops.push({
+        kind: 'update',
+        ref: doc(firestore, 'catalogos', uid),
+        data: {updatedAt: serverTimestamp()},
+      });
+
+      const CHUNK_SIZE = 400;
+      for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+        const slice = ops.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(firestore);
+        for (const op of slice) {
+          if (op.kind === 'set') {
+            batch.set(op.ref, op.data);
+          } else if (op.kind === 'update') {
+            batch.update(op.ref, op.data);
+          } else {
+            batch.delete(op.ref);
+          }
+        }
+        await batch.commit();
+      }
+    }
+
+    syncedCatalogUids.add(uid);
+    syncedCatalogItemIdsByUid.set(uid, new Set(desiredByDocId.keys()));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `catalogos/${uid}/items`);
+  }
+}
+
+export function subscribePublicCatalog(
+  catalogUid: string,
+  callbacks: {
+    onMeta: (meta: PublicCatalogMeta | null) => void;
+    onItems: (items: CatalogProductItem[]) => void;
+    onError: (err: Error) => void;
+  },
+): Unsubscribe {
+  if (!VALID_ID_RE.test(catalogUid)) {
+    callbacks.onMeta(null);
+    callbacks.onItems([]);
+    return () => undefined;
+  }
+
+  const firestore = getActiveDb();
+  const metaRef = doc(firestore, 'catalogos', catalogUid);
+  const itemsQ = query(
+    collection(firestore, 'catalogos', catalogUid, 'items'),
+    where('ownerUid', '==', catalogUid),
+  );
+
+  const reportError = (err: unknown, op: OperationType, path: string) => {
+    try {
+      handleFirestoreError(err, op, path);
+    } catch (wrapped) {
+      callbacks.onError(
+        wrapped instanceof Error ? wrapped : new Error(String(wrapped)),
+      );
+    }
+  };
+
+  const unsubMeta = onSnapshot(
+    metaRef,
+    (snap) => {
+      if (!snap.exists()) {
+        callbacks.onMeta(null);
+        return;
+      }
+      callbacks.onMeta(
+        mapDocToCatalogMeta(catalogUid, snap.data() as Record<string, unknown>),
+      );
+    },
+    (err) => reportError(err, OperationType.GET, `catalogos/${catalogUid}`),
+  );
+
+  const unsubItems = onSnapshot(
+    itemsQ,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => mapDocToCatalogItem(d.data() as Record<string, unknown>))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre));
+      callbacks.onItems(items);
+    },
+    (err) => reportError(err, OperationType.LIST, `catalogos/${catalogUid}/items`),
+  );
+
+  return () => {
+    unsubMeta();
+    unsubItems();
+  };
+}
+
 export async function syncCloudDatasetDiff(
   uid: string,
   prev: CloudDataset,
@@ -376,30 +693,48 @@ export async function syncCloudDatasetDiff(
     | {kind: 'delete'; ref: ReturnType<typeof doc>};
 
   const ops: Op[] = [];
+  const catalogOps: Op[] = [];
 
   const firestore = getActiveDb();
 
-  // 1. Productos diff
+  // 1. Productos diff (+ automatic sanitized mirror for public catalog)
   const prevProdMap = new Map(prev.productos.map((p) => [p.codigo, p]));
   const nextProdMap = new Map(next.productos.map((p) => [p.codigo, p]));
 
+  const knownCatalogIds = syncedCatalogItemIdsByUid.get(uid);
+
   prevProdMap.forEach((_, codigo) => {
     if (!nextProdMap.has(codigo)) {
+      const docId = productDocId(codigo);
       ops.push({
         kind: 'delete',
-        ref: doc(firestore, 'users', uid, 'productos', productDocId(codigo)),
+        ref: doc(firestore, 'users', uid, 'productos', docId),
       });
+      if (!knownCatalogIds || knownCatalogIds.has(docId)) {
+        catalogOps.push({
+          kind: 'delete',
+          ref: doc(firestore, 'catalogos', uid, 'items', docId),
+        });
+      }
     }
   });
 
   nextProdMap.forEach((prod, codigo) => {
     const oldProd = prevProdMap.get(codigo);
-    const ref = doc(firestore, 'users', uid, 'productos', productDocId(codigo));
+    const docId = productDocId(codigo);
+    const ref = doc(firestore, 'users', uid, 'productos', docId);
+    const catalogRef = doc(firestore, 'catalogos', uid, 'items', docId);
+
     if (!oldProd) {
       ops.push({
         kind: 'set',
         ref,
         data: buildProductPayload(uid, prod, true),
+      });
+      catalogOps.push({
+        kind: knownCatalogIds?.has(docId) ? 'update' : 'set',
+        ref: catalogRef,
+        data: buildCatalogItemPayload(uid, prod, !knownCatalogIds?.has(docId)),
       });
     } else if (stableStringify(oldProd) !== stableStringify(prod)) {
       ops.push({
@@ -407,6 +742,14 @@ export async function syncCloudDatasetDiff(
         ref,
         data: buildProductPayload(uid, prod, false),
       });
+      if (catalogFieldsDiffer(oldProd, prod) || (knownCatalogIds && !knownCatalogIds.has(docId))) {
+        const alreadyInCatalog = !knownCatalogIds || knownCatalogIds.has(docId);
+        catalogOps.push({
+          kind: alreadyInCatalog ? 'update' : 'set',
+          ref: catalogRef,
+          data: buildCatalogItemPayload(uid, prod, !alreadyInCatalog),
+        });
+      }
     }
   });
 
@@ -472,13 +815,24 @@ export async function syncCloudDatasetDiff(
     }
   });
 
-  if (ops.length === 0) return;
+  const needsFullCatalogSync = !syncedCatalogUids.has(uid);
+  const combinedOps: Op[] = [...ops];
+  let includedCatalogInBatch = false;
 
-  // Execute in chunks of 400 batch operations (Firestore max is 500 per batch)
-  const CHUNK_SIZE = 400;
-  try {
-    for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
-      const slice = ops.slice(i, i + CHUNK_SIZE);
+  if (!needsFullCatalogSync && catalogOps.length > 0) {
+    await ensurePublicCatalogDoc(uid);
+    combinedOps.push(...catalogOps, {
+      kind: 'update',
+      ref: doc(firestore, 'catalogos', uid),
+      data: {updatedAt: serverTimestamp()},
+    });
+    includedCatalogInBatch = true;
+  }
+
+  const commitOps = async (list: Op[]) => {
+    const CHUNK_SIZE = 400;
+    for (let i = 0; i < list.length; i += CHUNK_SIZE) {
+      const slice = list.slice(i, i + CHUNK_SIZE);
       const batch = writeBatch(firestore);
       for (const op of slice) {
         if (op.kind === 'set') {
@@ -491,7 +845,40 @@ export async function syncCloudDatasetDiff(
       }
       await batch.commit();
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+  };
+
+  let forceFullCatalogFallback = false;
+
+  if (combinedOps.length > 0) {
+    try {
+      await commitOps(combinedOps);
+      if (includedCatalogInBatch) {
+        syncedCatalogItemIdsByUid.set(
+          uid,
+          new Set(next.productos.map((p) => productDocId(p.codigo))),
+        );
+      }
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as {code?: unknown}).code)
+          : '';
+      if (includedCatalogInBatch && code === 'not-found') {
+        try {
+          if (ops.length > 0) {
+            await commitOps(ops);
+          }
+          forceFullCatalogFallback = true;
+        } catch (innerErr) {
+          handleFirestoreError(innerErr, OperationType.WRITE, `users/${uid}`);
+        }
+      } else {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+      }
+    }
+  }
+
+  if (needsFullCatalogSync || forceFullCatalogFallback) {
+    await syncFullPublicCatalog(uid, next.productos);
   }
 }

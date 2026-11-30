@@ -57,8 +57,8 @@ export function PWAInstallButton({
       )}
 
       {showIOSGuide && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 p-5 shadow-2xl text-slate-900">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-3 sm:p-4">
+          <div className="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-2xl bg-white border border-slate-200 p-5 shadow-2xl text-slate-900">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">
                 Instalar en iPhone / iPad
@@ -114,10 +114,10 @@ export function OfflineIndicator() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-4 z-[55] flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg border border-amber-400/50 print:hidden"
+      className="fixed bottom-4 left-4 z-[55] max-w-[calc(100vw-2rem)] flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg border border-amber-400/50 print:hidden"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>Sin internet · Modo offline activo</span>
+      <span className="truncate">Sin internet · Modo offline activo</span>
     </div>
   );
 }

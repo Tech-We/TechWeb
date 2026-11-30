@@ -121,12 +121,12 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-        <div className="bg-slate-800 text-white px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Wrench className="w-4 h-4 text-teal-400" />
-            <h2 className="text-base font-bold">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="bg-slate-800 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Wrench className="w-4 h-4 text-teal-400 shrink-0" />
+            <h2 className="text-base font-bold truncate">
               {editingOrder
                 ? `Editar Orden ${editingOrder.n_orden}`
                 : 'Ingresar Dispositivo al Taller'}
@@ -135,14 +135,14 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-300 hover:text-white p-1"
+            className="text-slate-300 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -264,12 +264,12 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
             </div>
           </div>
 
-          <div className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 flex items-center justify-between text-sm font-bold text-teal-900">
+          <div className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-teal-900">
             <span>Saldo Restante</span>
             <span className="tabular-nums text-base">{formatARS(saldoRestante)}</span>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
@@ -345,26 +345,26 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="bg-slate-800 text-white px-5 py-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <Package className="w-4 h-4 text-teal-400" />
-            <h2 className="text-base font-bold">
+        <div className="bg-slate-800 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Package className="w-4 h-4 text-teal-400 shrink-0" />
+            <h2 className="text-base font-bold truncate">
               {editingProduct ? 'Editar Repuesto' : 'Nuevo Repuesto / Producto'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-300 hover:text-white p-1"
+            className="text-slate-300 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -452,7 +452,7 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
@@ -522,12 +522,12 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="bg-slate-100 rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
-        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Printer className="w-4 h-4" />
-            <h2 className="text-base font-bold">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
+      <div className="bg-slate-100 rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Printer className="w-4 h-4 shrink-0" />
+            <h2 className="text-base font-bold truncate">
               {receipt.type === 'sale'
                 ? 'Comprobante de Venta / Servicio'
                 : 'Orden de Servicio Técnico'}
@@ -536,16 +536,16 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="text-teal-100 hover:text-white p-1"
+            className="text-teal-100 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-3 sm:p-5 max-h-[75dvh] overflow-y-auto">
+        <div className="p-3 sm:p-5 flex-1 overflow-y-auto">
           <style>{TICKET_CSS}</style>
-          <div className="relative bg-white border border-slate-200 rounded-xl p-4 sm:p-6 shadow-sm mx-auto w-full max-w-[340px] overflow-x-auto overflow-y-hidden">
+          <div className="relative bg-white border border-slate-200 rounded-xl p-3 sm:p-6 shadow-sm mx-auto w-full max-w-full sm:max-w-[340px] overflow-x-auto overflow-y-hidden">
             {watermarkUrl && (
               <img
                 src={watermarkUrl}
@@ -561,7 +561,7 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
           </div>
         </div>
 
-        <div className="px-5 py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <select
             value={papel}
             onChange={(e) => handleChangePaper(e.target.value as PaperWidth)}
@@ -573,7 +573,7 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
             <option value="A4">Hoja A4</option>
           </select>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -788,10 +788,10 @@ export function ScannerCheckoutModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
       <div className="bg-slate-100 rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            <ScanBarcode className="w-4 h-4" />
-            <h2 className="text-base font-bold">Confirmar venta (Escáner)</h2>
+        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <ScanBarcode className="w-4 h-4 shrink-0" />
+            <h2 className="text-base font-bold truncate">Confirmar venta (Escáner)</h2>
           </div>
           <button
             type="button"
@@ -799,7 +799,7 @@ export function ScannerCheckoutModal({
               stopModalCamera();
               onKeepScanning();
             }}
-            className="text-teal-100 hover:text-white p-1"
+            className="text-teal-100 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
@@ -860,14 +860,14 @@ export function ScannerCheckoutModal({
             </div>
 
             {cameraActive && (
-              <div className="rounded-xl bg-slate-900 text-white p-3 space-y-2">
+              <div className="rounded-xl bg-slate-900 text-white p-3 space-y-2 min-w-0 overflow-hidden">
                 <div
                   id="checkout-qr-reader"
                   className="w-full max-w-sm mx-auto overflow-hidden rounded-lg"
                 />
                 {zoomCap && (
-                  <div className="flex items-center gap-2 max-w-sm mx-auto text-xs">
-                    <div className="flex items-center gap-2 flex-1">
+                  <div className="flex items-center gap-2 max-w-sm mx-auto text-xs min-w-0">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
                       <ZoomIn className="w-4 h-4 text-teal-400 shrink-0" />
                       <input
                         type="range"
@@ -876,17 +876,17 @@ export function ScannerCheckoutModal({
                         step={zoomCap.step}
                         value={zoomVal}
                         onChange={(e) => handleModalZoomChange(parseFloat(e.target.value))}
-                        className="flex-1 accent-teal-500"
+                        className="flex-1 min-w-0 accent-teal-500"
                         aria-label="Zoom de la cámara"
                       />
-                      <span className="font-mono w-10 text-right tabular-nums">
+                      <span className="font-mono w-10 text-right tabular-nums shrink-0">
                         {zoomVal.toFixed(1)}x
                       </span>
                     </div>
                   </div>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 pt-1">
-                  <span>
+                  <span className="min-w-0 break-words">
                     {lastScannedCode
                       ? lastScannedCode
                       : 'Apuntá al código: cada lectura se suma sin cerrar esta ventana.'}
@@ -894,7 +894,7 @@ export function ScannerCheckoutModal({
                   <button
                     type="button"
                     onClick={stopModalCamera}
-                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold"
+                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0"
                   >
                     Detener cámara
                   </button>
@@ -1011,7 +1011,7 @@ export function ScannerCheckoutModal({
               Vista previa del ticket antes de confirmar
             </p>
             <style>{TICKET_CSS}</style>
-            <div className="relative bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm mx-auto w-full max-w-[340px] overflow-x-auto overflow-y-hidden">
+            <div className="relative bg-white border border-slate-200 rounded-xl p-3 sm:p-5 shadow-sm mx-auto w-full max-w-full sm:max-w-[340px] overflow-x-auto overflow-y-hidden">
               {watermarkUrl && (
                 <img
                   src={watermarkUrl}
@@ -1028,7 +1028,7 @@ export function ScannerCheckoutModal({
           </div>
         </div>
 
-        <div className="px-5 py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -1040,7 +1040,7 @@ export function ScannerCheckoutModal({
             Cancelar venta
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1141,26 +1141,26 @@ export function EditSaleModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Pencil className="w-4 h-4" />
-            <h2 className="text-base font-bold">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Pencil className="w-4 h-4 shrink-0" />
+            <h2 className="text-base font-bold truncate">
               Editar venta · <span className="font-mono">{sale.n_recibo}</span>
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-teal-100 hover:text-white p-1"
+            className="text-teal-100 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto">
           {isDuplicate && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-900">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -1244,7 +1244,7 @@ export function EditSaleModal({
                   onChange={(e) => setRestoreStock(e.target.checked)}
                   className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-600"
                 />
-                <span>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                   Devolver al inventario:{' '}
                   <strong>
                     {affectedProducts
@@ -1264,7 +1264,7 @@ export function EditSaleModal({
             </button>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
@@ -1306,19 +1306,19 @@ export function ConfirmModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto p-6 space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-lg bg-red-50 text-red-600 shrink-0">
             <ShieldAlert className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-900">{title}</h3>
-            <p className="text-sm text-slate-600 mt-1">{description}</p>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-bold text-slate-900 break-words">{title}</h3>
+            <p className="text-sm text-slate-600 mt-1 break-words [overflow-wrap:anywhere]">{description}</p>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-2">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
           <button
             type="button"
             onClick={onCancel}

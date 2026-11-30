@@ -13,19 +13,19 @@ export function LegalPage({docType, onNavigateDoc, onBack}: LegalPageProps) {
   const isPrivacy = docType === 'privacidad';
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50 text-slate-900 py-6 px-4 sm:py-10">
-      <div className="max-w-3xl mx-auto">
+    <div className="min-h-[100dvh] bg-slate-50 text-slate-900 py-6 px-4 sm:py-10 overflow-x-clip">
+      <div className="max-w-3xl mx-auto min-w-0">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-sm font-semibold shadow-sm transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-teal-600" />
+            <ArrowLeft className="w-4 h-4 text-teal-600 shrink-0" />
             <span>Volver al inicio</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => onNavigateDoc('privacidad')}
@@ -53,8 +53,8 @@ export function LegalPage({docType, onNavigateDoc, onBack}: LegalPageProps) {
           </div>
         </div>
 
-        <article className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
-          <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+        <article className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-8 space-y-5 min-w-0 overflow-hidden break-words [overflow-wrap:anywhere]">
+          <div className="flex items-center gap-3 pb-4 border-b border-slate-100 min-w-0">
             <div className="w-12 h-10 rounded-xl bg-slate-950 border border-slate-800 p-1.5 flex items-center justify-center shrink-0">
               <img
                 src={OFFICIAL_LOGO_PATH}
@@ -62,11 +62,11 @@ export function LegalPage({docType, onNavigateDoc, onBack}: LegalPageProps) {
                 className="w-full h-full object-contain"
               />
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 break-words">
                 {isPrivacy ? 'Política de Privacidad' : 'Términos de Servicio'}
               </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5 break-words">
                 Última actualización: 19 de noviembre de 2026 · TECH — Servicio Técnico Especializado
               </p>
             </div>
@@ -122,7 +122,7 @@ export function LegalPage({docType, onNavigateDoc, onBack}: LegalPageProps) {
                   Para consultas sobre privacidad, eliminación de datos o soporte técnico, escribinos a{' '}
                   <a
                     href="mailto:jo4quinpalavecino@gmail.com"
-                    className="text-teal-700 font-semibold hover:underline"
+                    className="text-teal-700 font-semibold hover:underline break-all"
                   >
                     jo4quinpalavecino@gmail.com
                   </a>
@@ -188,7 +188,7 @@ export function LegalPage({docType, onNavigateDoc, onBack}: LegalPageProps) {
                   Para consultas sobre estos términos, comunicate a{' '}
                   <a
                     href="mailto:jo4quinpalavecino@gmail.com"
-                    className="text-teal-700 font-semibold hover:underline"
+                    className="text-teal-700 font-semibold hover:underline break-all"
                   >
                     jo4quinpalavecino@gmail.com
                   </a>

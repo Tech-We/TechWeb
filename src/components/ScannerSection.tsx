@@ -219,28 +219,28 @@ export function ScannerSection({
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-6 min-w-0">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 break-words">
           Escáner y Movimiento de Stock
         </h1>
       </div>
 
       {/* Mode Switcher */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
         <button
           type="button"
           onClick={() => {
             onChangeMode('ENTRADA');
             setFormVisible(false);
           }}
-          className={`flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-xl text-sm font-bold transition-colors border ${
+          className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center ${
             mode === 'ENTRADA'
               ? 'bg-teal-600 text-white border-teal-600'
               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <ArrowDownToLine className="w-4 h-4" />
+          <ArrowDownToLine className="w-4 h-4 shrink-0" />
           <span>Modo Ingreso (Stockear)</span>
         </button>
 
@@ -250,20 +250,20 @@ export function ScannerSection({
             onChangeMode('VENTA');
             setFormVisible(false);
           }}
-          className={`flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-xl text-sm font-bold transition-colors border ${
+          className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center ${
             mode === 'VENTA'
               ? 'bg-red-600 text-white border-red-600'
               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <ShoppingCart className="w-4 h-4" />
+          <ShoppingCart className="w-4 h-4 shrink-0" />
           <span>Modo Egreso (Venta / Salida)</span>
         </button>
       </div>
 
       {/* Dark Scanner Console */}
-      <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-6 lg:p-8 border border-slate-800">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-6 lg:p-8 border border-slate-800 min-w-0 overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center min-w-0">
           <div className={`${cameraActive ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4 min-w-0`}>
             <span
               className={`inline-block px-3 py-1 rounded-md text-xs font-bold tracking-wide uppercase ${
@@ -345,12 +345,12 @@ export function ScannerSection({
           </div>
 
           {cameraActive && (
-            <div className="lg:col-span-5">
-              <div className="rounded-xl bg-slate-950 border border-slate-700 p-3 text-center space-y-2.5">
-                <div id="qr-reader-container" className="w-full overflow-hidden rounded-lg" />
+            <div className="lg:col-span-5 min-w-0 w-full">
+              <div className="rounded-xl bg-slate-950 border border-slate-700 p-3 text-center space-y-2.5 min-w-0 overflow-hidden">
+                <div id="qr-reader-container" className="w-full max-w-full overflow-hidden rounded-lg" />
                 {zoomCap && (
-                  <div className="flex items-center gap-2 text-xs text-slate-200 pt-1">
-                    <div className="flex items-center gap-2 flex-1">
+                  <div className="flex items-center gap-2 text-xs text-slate-200 pt-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
                       <ZoomIn className="w-4 h-4 text-teal-400 shrink-0" />
                       <input
                         type="range"
@@ -359,10 +359,10 @@ export function ScannerSection({
                         step={zoomCap.step}
                         value={zoomVal}
                         onChange={(e) => handleZoomChange(parseFloat(e.target.value))}
-                        className="flex-1 accent-teal-500"
+                        className="flex-1 min-w-0 accent-teal-500"
                         aria-label="Zoom de la cámara"
                       />
-                      <span className="font-mono w-10 text-right tabular-nums">
+                      <span className="font-mono w-10 text-right tabular-nums shrink-0">
                         {zoomVal.toFixed(1)}x
                       </span>
                     </div>
@@ -376,10 +376,10 @@ export function ScannerSection({
 
       {/* Venta en curso banner */}
       {scannerCart.length > 0 && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-sm text-red-900">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 text-sm text-red-900 min-w-0">
             <ShoppingCart className="w-5 h-5 text-red-600 shrink-0" />
-            <div>
+            <div className="min-w-0 break-words">
               <strong>Venta en curso:</strong>{' '}
               <span className="tabular-nums">
                 {cartUnits} artículo(s) · {formatARS(cartSubtotal)}
@@ -387,13 +387,13 @@ export function ScannerSection({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             <button
               type="button"
               onClick={onOpenScannerConfirm}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
             >
-              <Receipt className="w-3.5 h-3.5" />
+              <Receipt className="w-3.5 h-3.5 shrink-0" />
               <span>Ver y confirmar</span>
             </button>
             <button
@@ -401,7 +401,7 @@ export function ScannerSection({
               onClick={onClearScannerCart}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-300 bg-white hover:bg-red-100 text-red-700 text-xs font-bold"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
               <span>Vaciar</span>
             </button>
           </div>
@@ -412,17 +412,17 @@ export function ScannerSection({
       {formVisible && mode === 'ENTRADA' && (
         <form
           onSubmit={handleConfirmEntry}
-          className="bg-white rounded-xl border border-slate-200 p-6 space-y-5"
+          className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 space-y-5 min-w-0"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 min-w-0">
             <h3 className="text-base font-bold text-slate-900">
               Detalles del Producto Escaneado
             </h3>
-            <span className="text-xs font-mono text-slate-500">Código {codigo}</span>
+            <span className="text-xs font-mono text-slate-500 break-all">Código {codigo}</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-            <div className="lg:col-span-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 min-w-0">
+            <div className="lg:col-span-1 min-w-0">
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 Código
               </label>
@@ -503,19 +503,19 @@ export function ScannerSection({
               />
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setFormVisible(false)}
-                className="px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
               >
-                <Check className="w-4 h-4" />
+                <Check className="w-4 h-4 shrink-0" />
                 <span>Confirmar Ingreso</span>
               </button>
             </div>

@@ -74,7 +74,7 @@ export function WelcomeAuthModal({
           </button>
         )}
 
-        <div className="p-6 sm:p-7 space-y-5">
+        <div className="p-5 sm:p-7 space-y-5">
           {/* Brand Header */}
           <div className="text-center space-y-2.5">
             <div className="inline-flex items-center justify-center w-24 h-16 rounded-2xl bg-slate-950 border border-slate-800 shadow-md p-2 mx-auto">
@@ -98,7 +98,7 @@ export function WelcomeAuthModal({
           {!isOnline && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 font-medium flex items-start gap-2">
               <WifiOff className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
-              <span>
+              <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                 Sin conexión a internet. Podés entrar como{' '}
                 <strong>Invitado</strong> y seguir trabajando offline en este equipo.
               </span>
@@ -106,7 +106,7 @@ export function WelcomeAuthModal({
           )}
 
           {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 font-medium">
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 font-medium break-words [overflow-wrap:anywhere]">
               {errorMessage}
             </div>
           )}
@@ -114,7 +114,7 @@ export function WelcomeAuthModal({
           {statusMessage && (
             <div className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-800 font-medium flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin shrink-0 text-teal-600" />
-              <span>{statusMessage}</span>
+              <span className="min-w-0 break-words [overflow-wrap:anywhere]">{statusMessage}</span>
             </div>
           )}
 
@@ -160,7 +160,7 @@ export function WelcomeAuthModal({
           </div>
 
           {/* Public Legal Links Footer (Google Auth Platform Verification Ready) */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-center gap-4 text-[11px] text-slate-500">
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-[11px] text-slate-500">
             <a
               href="/privacidad"
               onClick={(e) => {

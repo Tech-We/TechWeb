@@ -39,18 +39,37 @@ export function getActiveDb(): Firestore {
 
 void setPersistence(auth, inMemoryPersistence).catch(() => undefined);
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(fallback);
+      });
+  });
+}
+
 async function deleteIndexedDb(name: string): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
-  await new Promise<void>((resolve) => {
-    try {
-      const req = indexedDB.deleteDatabase(name);
-      req.onsuccess = () => resolve();
-      req.onerror = () => resolve();
-      req.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  await withTimeout(
+    new Promise<void>((resolve) => {
+      try {
+        const req = indexedDB.deleteDatabase(name);
+        req.onsuccess = () => resolve();
+        req.onerror = () => resolve();
+        req.onblocked = () => resolve();
+      } catch {
+        resolve();
+      }
+    }),
+    1000,
+    undefined,
+  );
 }
 
 async function clearAuthAndCacheIndexedDbs(): Promise<void> {
@@ -61,7 +80,7 @@ async function clearAuthAndCacheIndexedDbs(): Promise<void> {
   ]);
   if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
     try {
-      const dbs = await indexedDB.databases();
+      const dbs = await withTimeout(indexedDB.databases(), 800, []);
       for (const info of dbs) {
         if (
           info.name &&
@@ -74,7 +93,11 @@ async function clearAuthAndCacheIndexedDbs(): Promise<void> {
       // Ignore environments where indexedDB.databases() is unavailable
     }
   }
-  await Promise.all(Array.from(knownNames).map(deleteIndexedDb));
+  await withTimeout(
+    Promise.all(Array.from(knownNames).map(deleteIndexedDb)),
+    1500,
+    [],
+  );
 }
 
 async function testConnection() {
@@ -104,19 +127,23 @@ export async function googleSignIn(_forceAccountSelect = true): Promise<User> {
 }
 
 export async function logoutGoogle(): Promise<void> {
-  await signOut(auth);
+  try {
+    await withTimeout(signOut(auth), 1500, undefined);
+  } catch {
+    // Ignore Firebase Auth signOut errors
+  }
   await clearAuthAndCacheIndexedDbs();
 }
 
 export async function resetFirestoreCache(): Promise<void> {
   const currentDb = db;
   try {
-    await terminate(currentDb);
+    await withTimeout(terminate(currentDb), 1200, undefined);
   } catch {
     // Ignore terminate errors if listeners are inactive
   }
   try {
-    await clearIndexedDbPersistence(currentDb);
+    await withTimeout(clearIndexedDbPersistence(currentDb), 1200, undefined);
   } catch {
     // Ignore IndexedDB persistence clear errors
   }

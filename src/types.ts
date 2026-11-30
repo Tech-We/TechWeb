@@ -5,6 +5,7 @@ export type SectionId =
   | 'inventario'
   | 'pos'
   | 'balance'
+  | 'catalogo'
   | 'excel';
 
 export type RepairStatus =
@@ -96,4 +97,20 @@ export interface AppState {
   productos: Product[];
   reparaciones: RepairOrder[];
   historial: SaleRecord[];
+}
+
+export interface PublicCatalogMeta {
+  ownerUid: string;
+  storeName: string;
+  address: string;
+  contact: string;
+  updatedAtMs?: number;
+}
+
+export interface CatalogProductItem {
+  codigo: string;
+  nombre: string;
+  categoria: string;
+  precio: number;
+  stock: number;
 }

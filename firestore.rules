@@ -25,11 +25,7 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn()
-        && (
-          request.auth.token.email_verified == true
-          || request.auth.token.firebase.sign_in_provider == 'google.com'
-        );
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
     function isVerifiedOwner(userId) {
@@ -39,6 +35,11 @@ service cloud.firestore {
     function hasValidUserParent(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
         && get(/databases/$(database)/documents/users/$(userId)).data.ownerUid == request.auth.uid;
+    }
+
+    function hasValidCatalogParent(catalogId) {
+      return exists(/databases/$(database)/documents/catalogos/$(catalogId))
+        && get(/databases/$(database)/documents/catalogos/$(catalogId)).data.ownerUid == catalogId;
     }
 
     // 3. Entity Validation Blueprints
@@ -158,26 +159,85 @@ service cloud.firestore {
         && (!('items' in data) || (
           data.items is list
           && data.items.size() <= 100
-          && (data.items.size() == 0 || data.items[0] is map)
+          && (
+            data.items.size() == 0
+            || (
+              data.items[0] is map
+              && data.items[0].keys().hasAll(['nombre', 'precio', 'cantidad'])
+              && data.items[0].keys().hasOnly(['codigo', 'nombre', 'precio', 'costo', 'cantidad', 'es_reparacion'])
+              && data.items[0].nombre is string
+              && data.items[0].nombre.size() >= 1
+              && data.items[0].nombre.size() <= 160
+              && data.items[0].precio is number
+              && data.items[0].precio >= 0
+              && data.items[0].cantidad is number
+              && data.items[0].cantidad >= 1
+              && (!('codigo' in data.items[0]) || (data.items[0].codigo is string && data.items[0].codigo.size() <= 64))
+              && (!('costo' in data.items[0]) || (data.items[0].costo is number && data.items[0].costo >= 0))
+              && (!('es_reparacion' in data.items[0]) || data.items[0].es_reparacion is bool)
+            )
+          )
         ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    // 4. Collection Rules
+    function isValidCatalogMeta(data, catalogId) {
+      return data.keys().hasAll(['ownerUid', 'storeName', 'address', 'contact', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'storeName', 'address', 'contact', 'appsScriptUrl', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == catalogId
+        && data.storeName is string
+        && data.storeName.size() >= 1
+        && data.storeName.size() <= 120
+        && data.address is string
+        && data.address.size() <= 160
+        && data.contact is string
+        && data.contact.size() <= 40
+        && (!('appsScriptUrl' in data) || (data.appsScriptUrl is string && data.appsScriptUrl.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogItem(data, catalogId) {
+      return data.keys().hasAll(['ownerUid', 'codigo', 'nombre', 'categoria', 'precio', 'stock', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'codigo', 'nombre', 'categoria', 'precio', 'stock', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == catalogId
+        && data.codigo is string
+        && data.codigo.size() >= 1
+        && data.codigo.size() <= 64
+        && data.nombre is string
+        && data.nombre.size() >= 1
+        && data.nombre.size() <= 160
+        && data.categoria is string
+        && data.categoria.size() >= 1
+        && data.categoria.size() <= 80
+        && data.precio is number
+        && data.precio >= 0
+        && data.stock is number
+        && data.stock >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules (Private Owner Data — Strict Owner-Only Isolation)
     match /users/{userId} {
-      allow get: if isValidId(userId)
-        && isVerifiedOwner(userId)
+      allow get: if isVerifiedOwner(userId)
+        && isValidId(userId)
         && (resource == null || existing().ownerUid == request.auth.uid);
       allow list: if false;
-      allow create: if isValidId(userId)
-        && isVerifiedOwner(userId)
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isVerifiedOwner(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
+        && existing().ownerUid == request.auth.uid
         && incoming().ownerUid == existing().ownerUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
@@ -185,16 +245,17 @@ service cloud.firestore {
       allow delete: if false;
 
       match /productos/{productId} {
-        allow get: if isValidId(userId)
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(productId)
-          && isVerifiedOwner(userId)
           && hasValidUserParent(userId)
           && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && existing().ownerUid == request.auth.uid;
-        allow create: if isValidId(userId)
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(productId)
-          && isVerifiedOwner(userId)
           && isValidProduct(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
@@ -204,30 +265,34 @@ service cloud.firestore {
           && isValidId(productId)
           && isValidProduct(incoming())
           && hasValidUserParent(userId)
+          && existing().ownerUid == request.auth.uid
           && incoming().ownerUid == existing().ownerUid
+          && incoming().codigo == existing().codigo
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'categoria', 'costo', 'precio', 'stock', 'updatedAt'])
           );
-        allow delete: if isValidId(userId)
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(productId)
-          && isVerifiedOwner(userId)
-          && hasValidUserParent(userId);
+          && hasValidUserParent(userId)
+          && (resource == null || existing().ownerUid == request.auth.uid);
       }
 
       match /reparaciones/{repairId} {
-        allow get: if isValidId(userId)
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(repairId)
-          && isVerifiedOwner(userId)
           && hasValidUserParent(userId)
           && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && existing().ownerUid == request.auth.uid;
-        allow create: if isValidId(userId)
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(repairId)
-          && isVerifiedOwner(userId)
           && isValidRepairOrder(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
@@ -237,7 +302,10 @@ service cloud.firestore {
           && isValidId(repairId)
           && isValidRepairOrder(incoming())
           && hasValidUserParent(userId)
+          && existing().ownerUid == request.auth.uid
           && incoming().ownerUid == existing().ownerUid
+          && incoming().id == existing().id
+          && incoming().n_orden == existing().n_orden
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
@@ -247,23 +315,25 @@ service cloud.firestore {
               'presupuesto', 'senia', 'costo_repuesto', 'fecha', 'updatedAt'
             ])
           );
-        allow delete: if isValidId(userId)
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(repairId)
-          && isVerifiedOwner(userId)
-          && hasValidUserParent(userId);
+          && hasValidUserParent(userId)
+          && (resource == null || existing().ownerUid == request.auth.uid);
       }
 
       match /historial/{saleId} {
-        allow get: if isValidId(userId)
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(saleId)
-          && isVerifiedOwner(userId)
           && hasValidUserParent(userId)
           && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && existing().ownerUid == request.auth.uid;
-        allow create: if isValidId(userId)
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(saleId)
-          && isVerifiedOwner(userId)
           && isValidSaleRecord(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
@@ -273,17 +343,81 @@ service cloud.firestore {
           && isValidId(saleId)
           && isValidSaleRecord(incoming())
           && hasValidUserParent(userId)
+          && existing().ownerUid == request.auth.uid
           && incoming().ownerUid == existing().ownerUid
+          && incoming().n_recibo == existing().n_recibo
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'fecha', 'detalle', 'metodo_pago', 'total',
             'descuento', 'paga_con', 'vuelto', 'editado', 'items', 'updatedAt'
           ]);
-        allow delete: if isValidId(userId)
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
           && isValidId(saleId)
-          && isVerifiedOwner(userId)
-          && hasValidUserParent(userId);
+          && hasValidUserParent(userId)
+          && (resource == null || existing().ownerUid == request.auth.uid);
+      }
+    }
+
+    // 5. Public Sanitized Customer Catalog (Read by direct catalogId only; write strictly by owner)
+    match /catalogos/{catalogId} {
+      allow get: if isValidId(catalogId)
+        && (resource == null || existing().ownerUid == catalogId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(catalogId)
+        && isValidId(catalogId)
+        && isValidCatalogMeta(incoming(), catalogId)
+        && !('appsScriptUrl' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(catalogId)
+        && isValidId(catalogId)
+        && isValidCatalogMeta(incoming(), catalogId)
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'address', 'contact', 'updatedAt'])
+        );
+      allow delete: if isVerifiedOwner(catalogId)
+        && isValidId(catalogId)
+        && (resource == null || existing().ownerUid == request.auth.uid);
+
+      match /items/{itemId} {
+        allow get: if isValidId(catalogId)
+          && isValidId(itemId)
+          && (resource == null || existing().ownerUid == catalogId);
+        allow list: if isValidId(catalogId)
+          && existing().ownerUid == catalogId;
+        allow create: if isVerifiedOwner(catalogId)
+          && isValidId(catalogId)
+          && isValidId(itemId)
+          && isValidCatalogItem(incoming(), catalogId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidCatalogParent(catalogId);
+        allow update: if isVerifiedOwner(catalogId)
+          && isValidId(catalogId)
+          && isValidId(itemId)
+          && isValidCatalogItem(incoming(), catalogId)
+          && hasValidCatalogParent(catalogId)
+          && existing().ownerUid == request.auth.uid
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().codigo == existing().codigo
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'categoria', 'precio', 'stock', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(catalogId)
+          && isValidId(catalogId)
+          && isValidId(itemId)
+          && hasValidCatalogParent(catalogId)
+          && (resource == null || existing().ownerUid == request.auth.uid);
       }
     }
   }
