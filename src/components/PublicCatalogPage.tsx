@@ -142,7 +142,7 @@ export function PublicCatalogPage({catalogUid, onBack}: PublicCatalogPageProps) 
           </div>
         ) : !meta ? (
           <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-slate-200 py-14 px-6 text-center space-y-3">
-            <Store className="w-10 h-10 text-slate-300 mx-auto" />
+            <Store className="w-10 h-10 text-slate-400 mx-auto" />
             <p className="text-base font-bold text-slate-800">
               Catálogo no disponible todavía
             </p>
@@ -183,7 +183,7 @@ export function PublicCatalogPage({catalogUid, onBack}: PublicCatalogPageProps) 
         )}
       </main>
 
-      <footer className="relative z-10 border-t border-slate-200/80 bg-white/75 backdrop-blur-md pt-4 pb-20 sm:py-4 px-4 text-center text-xs text-slate-500 break-words [overflow-wrap:anywhere]">
+      <footer className="relative z-10 border-t border-slate-200/80 bg-white/85 backdrop-blur-md pt-4 pb-20 sm:py-4 px-4 text-center text-xs text-slate-600 break-words [overflow-wrap:anywhere]">
         {storeName} · {address} · Contacto: {contact}
       </footer>
 

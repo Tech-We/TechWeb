@@ -191,18 +191,26 @@ export function ScannerSection({
 
   const handleConfirmEntry = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanCode = codigo.trim();
+    if (!cleanCode) {
+      onNotify('error', 'El código del producto no puede estar vacío.');
+      return;
+    }
     if (!nombre.trim()) {
       onNotify('error', 'Ingresá el nombre del repuesto o producto.');
       return;
     }
-    const qty = Math.max(1, parseInt(cantidad || '1', 10));
+    const parsedQty = parseInt(cantidad || '1', 10);
+    const qty = Math.max(1, Number.isFinite(parsedQty) ? parsedQty : 1);
+    const parsedCosto = parseFloat(costo || '0');
+    const parsedPrecio = parseFloat(precio || '0');
     onStockEntry(
       {
-        codigo: codigo.trim(),
+        codigo: cleanCode,
         nombre: nombre.trim(),
         categoria: categoria.trim() || 'Repuestos',
-        costo: Math.max(0, parseFloat(costo || '0')),
-        precio: Math.max(0, parseFloat(precio || '0')),
+        costo: Math.max(0, Number.isFinite(parsedCosto) ? parsedCosto : 0),
+        precio: Math.max(0, Number.isFinite(parsedPrecio) ? parsedPrecio : 0),
         stock: qty,
       },
       qty,
@@ -234,9 +242,9 @@ export function ScannerSection({
             onChangeMode('ENTRADA');
             setFormVisible(false);
           }}
-          className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center ${
+          className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center cursor-pointer ${
             mode === 'ENTRADA'
-              ? 'bg-teal-600 text-white border-teal-600'
+              ? 'bg-teal-700 text-white border-teal-700'
               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
           }`}
         >
@@ -250,7 +258,7 @@ export function ScannerSection({
             onChangeMode('VENTA');
             setFormVisible(false);
           }}
-          className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center ${
+          className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center cursor-pointer ${
             mode === 'VENTA'
               ? 'bg-red-600 text-white border-red-600'
               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -267,7 +275,7 @@ export function ScannerSection({
           <div className={`${cameraActive ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4 min-w-0`}>
             <span
               className={`inline-block px-3 py-1 rounded-md text-xs font-bold tracking-wide uppercase ${
-                mode === 'ENTRADA' ? 'bg-teal-600 text-white' : 'bg-red-600 text-white'
+                mode === 'ENTRADA' ? 'bg-teal-700 text-white' : 'bg-red-600 text-white'
               }`}
             >
               {mode === 'ENTRADA'
@@ -289,11 +297,11 @@ export function ScannerSection({
             <div>
               <label
                 htmlFor="scanner-barcode-input"
-                className="block text-xs font-semibold uppercase tracking-wider text-teal-400 mb-2"
+                className="block text-xs font-semibold uppercase tracking-wider text-teal-300 mb-2"
               >
                 Escanear Código de Barras
               </label>
-              <div className="flex items-stretch gap-2">
+              <div className="flex items-stretch gap-2 min-w-0">
                 <div className="relative flex-1 min-w-0">
                   <ScanBarcode className="w-5 h-5 text-teal-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -304,13 +312,13 @@ export function ScannerSection({
                     onChange={(e) => setBarcodeInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Ingrese código y presione Enter..."
-                    className="w-full pl-11 pr-3 py-3.5 rounded-xl bg-slate-950 border-2 border-teal-600 text-teal-200 placeholder:text-slate-500 font-mono text-sm focus:outline-none focus:border-teal-400"
+                    className="w-full min-w-0 pl-11 pr-3 py-3.5 rounded-xl bg-slate-950 border-2 border-teal-500 text-teal-100 placeholder:text-slate-400 font-mono text-sm focus:outline-none focus:border-teal-300"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => handleBarcodeLookup(barcodeInput)}
-                  className="px-3.5 sm:px-4 py-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="px-3.5 sm:px-4 py-3 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Buscar
                 </button>
@@ -423,19 +431,19 @@ export function ScannerSection({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 min-w-0">
             <div className="lg:col-span-1 min-w-0">
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Código
               </label>
               <input
                 type="text"
                 value={codigo}
                 readOnly
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-sm text-slate-700"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-sm text-slate-700"
               />
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <div className="sm:col-span-2 lg:col-span-2 min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Nombre del Repuesto / Producto
               </label>
               <input
@@ -444,24 +452,24 @@ export function ScannerSection({
                 onChange={(e) => setNombre(e.target.value)}
                 required
                 placeholder="Ej: Módulo Display Samsung A12"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Categoría
               </label>
               <input
                 type="text"
                 value={categoria}
                 onChange={(e) => setCategoria(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Costo ($)
               </label>
               <input
@@ -470,12 +478,12 @@ export function ScannerSection({
                 min="0"
                 value={costo}
                 onChange={(e) => setCosto(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Precio Venta ($)
               </label>
               <input
@@ -484,14 +492,14 @@ export function ScannerSection({
                 min="0"
                 value={precio}
                 onChange={(e) => setPrecio(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2 border-t border-slate-100">
-            <div className="w-full sm:w-40">
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2 border-t border-slate-100 min-w-0">
+            <div className="w-full sm:w-40 min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Cantidad a Ingresar
               </label>
               <input
@@ -499,7 +507,7 @@ export function ScannerSection({
                 min="1"
                 value={cantidad}
                 onChange={(e) => setCantidad(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
 
@@ -507,13 +515,13 @@ export function ScannerSection({
               <button
                 type="button"
                 onClick={() => setFormVisible(false)}
-                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Check className="w-4 h-4 shrink-0" />
                 <span>Confirmar Ingreso</span>

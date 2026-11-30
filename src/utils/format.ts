@@ -1,5 +1,10 @@
 import type {Product, RepairOrder, SaleRecord} from '../types';
 
+export function roundCurrency(amount: number): number {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return Math.round(safe * 100) / 100;
+}
+
 export function formatARS(amount: number, showDecimals = true): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   return new Intl.NumberFormat('es-AR', {

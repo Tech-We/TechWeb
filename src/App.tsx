@@ -15,6 +15,7 @@ import {
   downloadJSONBackup,
   getLocalDateStr,
   getLocalDateTimeStr,
+  roundCurrency,
 } from './utils/format';
 import type {User} from 'firebase/auth';
 import {
@@ -26,7 +27,10 @@ import {
 import {AccountFloatingMenu} from './components/AccountFloatingMenu';
 import {LegalPage, type LegalDocType} from './components/LegalPage';
 import {Logo3DBackground} from './components/Logo3DBackground';
-import {WelcomeAuthModal} from './components/WelcomeAuthModal';
+import {
+  WelcomeAuthModal,
+  type WelcomeScreenStep,
+} from './components/WelcomeAuthModal';
 import {CloudConflictModal} from './components/DriveModals';
 import {
   auth,
@@ -111,6 +115,133 @@ function writeGuestLocalFallback(state: AppState): void {
   }
 }
 
+function sanitizeDocIdentifier(raw: unknown, fallback: string, maxLen: number): string {
+  const cleaned = String(raw ?? '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function sanitizeImportedDataset(raw: {
+  productos: unknown[];
+  reparaciones: unknown[];
+  historial: unknown[];
+}): CloudDataset {
+  const prodSeen = new Set<string>();
+  const productos: Product[] = [];
+  for (const item of raw.productos) {
+    if (!item || typeof item !== 'object') continue;
+    const p = item as Record<string, unknown>;
+    const codigo = String(p.codigo ?? '').trim().slice(0, 64);
+    if (!codigo || prodSeen.has(codigo.toLowerCase())) continue;
+    prodSeen.add(codigo.toLowerCase());
+    productos.push({
+      codigo,
+      nombre: String(p.nombre ?? 'Producto').trim().slice(0, 160) || 'Producto',
+      categoria: String(p.categoria ?? 'Repuestos').trim().slice(0, 80) || 'Repuestos',
+      costo: roundCurrency(Math.max(0, Number(p.costo) || 0)),
+      precio: roundCurrency(Math.max(0, Number(p.precio) || 0)),
+      stock: Math.max(0, Math.floor(Number(p.stock) || 0)),
+    });
+  }
+
+  const validStatuses: RepairStatus[] = [
+    'En Reparación',
+    'Listo para Entregar',
+    'Retirado',
+  ];
+  const usedRepairIds = new Set<number>();
+  const reparaciones: RepairOrder[] = [];
+  let nextFallbackId = Date.now();
+  for (let idx = 0; idx < raw.reparaciones.length; idx++) {
+    const item = raw.reparaciones[idx];
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    let id = Math.max(1, Math.floor(Number(r.id) || 0));
+    while (!id || usedRepairIds.has(id)) {
+      id = nextFallbackId++;
+    }
+    usedRepairIds.add(id);
+    const estadoRaw = String(r.estado ?? '') as RepairStatus;
+    const estado: RepairStatus = validStatuses.includes(estadoRaw)
+      ? estadoRaw
+      : 'En Reparación';
+    const presupuesto = roundCurrency(Math.max(0, Number(r.presupuesto) || 0));
+    const seniaRaw = roundCurrency(Math.max(0, Number(r.senia) || 0));
+    const senia =
+      estado === 'Retirado' ? presupuesto : Math.min(presupuesto, seniaRaw);
+    reparaciones.push({
+      id,
+      n_orden: sanitizeDocIdentifier(r.n_orden, `TFX-${1001 + idx}`, 32),
+      cliente: String(r.cliente ?? 'Cliente').trim().slice(0, 120) || 'Cliente',
+      telefono: String(r.telefono ?? '').trim().slice(0, 40),
+      equipo: String(r.equipo ?? 'Equipo').trim().slice(0, 160) || 'Equipo',
+      falla: String(r.falla ?? '').trim().slice(0, 500),
+      estado,
+      presupuesto,
+      senia,
+      costo_repuesto: roundCurrency(Math.max(0, Number(r.costo_repuesto) || 0)),
+      fecha: String(r.fecha ?? '').trim().slice(0, 32) || getLocalDateStr(),
+    });
+  }
+
+  const usedReceipts = new Set<string>();
+  const historial: SaleRecord[] = [];
+  for (let idx = 0; idx < raw.historial.length; idx++) {
+    const item = raw.historial[idx];
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Record<string, unknown>;
+    let nRecibo = sanitizeDocIdentifier(s.n_recibo, `TFX-REC-${1001 + idx}`, 40);
+    let suffix = 2;
+    while (usedReceipts.has(nRecibo)) {
+      nRecibo = `${nRecibo.slice(0, 34)}-${suffix++}`;
+    }
+    usedReceipts.add(nRecibo);
+
+    const record: SaleRecord = {
+      n_recibo: nRecibo,
+      fecha: String(s.fecha ?? '').trim().slice(0, 32) || getLocalDateTimeStr(),
+      detalle: String(s.detalle ?? 'Venta').trim().slice(0, 600) || 'Venta',
+      metodo_pago: String(s.metodo_pago ?? 'Efectivo').trim().slice(0, 40) || 'Efectivo',
+      total: roundCurrency(Math.max(0, Number(s.total) || 0)),
+    };
+    if (typeof s.descuento === 'number' && Number.isFinite(s.descuento)) {
+      record.descuento = roundCurrency(Math.max(0, s.descuento));
+    }
+    if (typeof s.paga_con === 'number' && Number.isFinite(s.paga_con)) {
+      record.paga_con = roundCurrency(Math.max(0, s.paga_con));
+    }
+    if (typeof s.vuelto === 'number' && Number.isFinite(s.vuelto)) {
+      record.vuelto = roundCurrency(Math.max(0, s.vuelto));
+    }
+    if (typeof s.editado === 'string' && s.editado.trim()) {
+      record.editado = s.editado.trim().slice(0, 40);
+    }
+    if (Array.isArray(s.items)) {
+      record.items = s.items
+        .slice(0, 100)
+        .filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+        .map((it) => ({
+          ...(it.codigo !== undefined ? {codigo: String(it.codigo).slice(0, 64)} : {}),
+          nombre: String(it.nombre ?? 'Item').trim().slice(0, 160) || 'Item',
+          precio: roundCurrency(Math.max(0, Number(it.precio) || 0)),
+          ...(it.costo !== undefined
+            ? {costo: roundCurrency(Math.max(0, Number(it.costo) || 0))}
+            : {}),
+          cantidad: Math.max(1, Math.floor(Number(it.cantidad) || 1)),
+          ...(it.es_reparacion !== undefined
+            ? {es_reparacion: Boolean(it.es_reparacion)}
+            : {}),
+        }));
+    }
+    historial.push(record);
+  }
+
+  return {productos, reparaciones, historial};
+}
+
 export default function App() {
   const [catalogRouteUid, setCatalogRouteUid] = useState<string | null>(() =>
     getCatalogRouteFromLocation(window.location.pathname, window.location.search),
@@ -135,6 +266,7 @@ export default function App() {
   const [googleUser, setGoogleUser] = useState<User | null>(null);
   const [cloudUid, setCloudUid] = useState<string | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(true);
+  const [welcomeStep, setWelcomeStep] = useState<WelcomeScreenStep>('welcome');
   const [authLoading, setAuthLoading] = useState(false);
   const [authStatus, setAuthStatus] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -325,14 +457,17 @@ export default function App() {
     if (sessionMode !== 'cloud' || !cloudUid) return;
     const unsubscribe = subscribeUserCloudData(cloudUid, {
       onProductos: (items) => {
+        if (pendingSavesRef.current > 0) return;
         lastCloudDatasetRef.current.productos = items;
         setProductos(items);
       },
       onReparaciones: (items) => {
+        if (pendingSavesRef.current > 0) return;
         lastCloudDatasetRef.current.reparaciones = items;
         setReparaciones(items);
       },
       onHistorial: (items) => {
+        if (pendingSavesRef.current > 0) return;
         lastCloudDatasetRef.current.historial = items;
         setHistorial(items);
       },
@@ -435,12 +570,14 @@ export default function App() {
       setAuthError(
         'No tenés conexión a internet. Podés entrar como Invitado para seguir trabajando sin conexión.',
       );
+      setWelcomeStep('auth');
       setWelcomeOpen(true);
       return;
     }
     setAuthError(null);
     setAuthLoading(true);
     setAuthStatus('Conectando con tu cuenta de Google...');
+    clearCatalogSyncCache();
     try {
       const user = await googleSignIn(true);
 
@@ -544,6 +681,7 @@ export default function App() {
             : 'No se pudo iniciar sesión con Google.',
         );
       }
+      setWelcomeStep('auth');
       setWelcomeOpen(true);
     } finally {
       setAuthLoading(false);
@@ -633,6 +771,7 @@ export default function App() {
   const handleContinueAsGuest = async () => {
     setAuthError(null);
     setAuthStatus(null);
+    clearCatalogSyncCache();
     cloudUidRef.current = null;
     sessionModeRef.current = 'guest';
     setCloudUid(null);
@@ -682,9 +821,10 @@ export default function App() {
     setCloudUid(null);
     setSessionMode('pending');
 
-    // Open welcome screen immediately so the viewport never flashes or hangs blank during cleanup
+    // Open welcome cover immediately so sign-out always redirects to the initial welcome screen
     setAuthLoading(true);
     setAuthStatus('Cerrando sesión...');
+    setWelcomeStep('welcome');
     setWelcomeOpen(true);
 
     try {
@@ -789,25 +929,41 @@ export default function App() {
   };
 
   const handleStockEntry = (product: Product, addQuantity: number) => {
-    const existing = productos.find((p) => p.codigo === product.codigo);
+    const safeQty = Math.max(1, Math.floor(Number(addQuantity) || 1));
+    const safeCosto = roundCurrency(Math.max(0, Number(product.costo) || 0));
+    const safePrecio = roundCurrency(Math.max(0, Number(product.precio) || 0));
+    const cleanCode = product.codigo.trim();
+    const existing = productos.find(
+      (p) => p.codigo.toLowerCase() === cleanCode.toLowerCase(),
+    );
     const nextProductos = existing
       ? productos.map((p) =>
-          p.codigo === product.codigo
+          p.codigo === existing.codigo
             ? {
                 ...p,
-                nombre: product.nombre,
-                categoria: product.categoria,
-                costo: product.costo,
-                precio: product.precio,
-                stock: p.stock + addQuantity,
+                nombre: product.nombre.trim() || p.nombre,
+                categoria: product.categoria.trim() || 'Repuestos',
+                costo: safeCosto,
+                precio: safePrecio,
+                stock: Math.max(0, (Number(p.stock) || 0) + safeQty),
               }
             : p,
         )
-      : [...productos, {...product, stock: addQuantity}];
+      : [
+          ...productos,
+          {
+            codigo: cleanCode,
+            nombre: product.nombre.trim(),
+            categoria: product.categoria.trim() || 'Repuestos',
+            costo: safeCosto,
+            precio: safePrecio,
+            stock: safeQty,
+          },
+        ];
 
     setProductos(nextProductos);
     persistState(nextProductos, reparaciones, historial);
-    notify('success', `Stock actualizado: ${product.nombre} (+${addQuantity} un.).`);
+    notify('success', `Stock actualizado: ${product.nombre.trim()} (+${safeQty} un.).`);
   };
 
   const handleAddScannerSaleItem = (prod: Product): boolean => {
@@ -914,20 +1070,32 @@ export default function App() {
       return line ? {...p, stock: Math.max(0, p.stock - line.cantidad)} : p;
     });
 
-    const subtotal = scannerCart.reduce(
-      (s, x) => s + (Number(x.prod.precio) || 0) * x.cantidad,
-      0,
+    const subtotal = roundCurrency(
+      scannerCart.reduce(
+        (s, x) => s + Math.max(0, Number(x.prod.precio) || 0) * x.cantidad,
+        0,
+      ),
     );
-    const total = Math.max(0, subtotal - descuento);
-    const vuelto = Math.max(0, pagaCon - total);
+    const safeDescuento = roundCurrency(
+      Math.min(subtotal, Math.max(0, Number(descuento) || 0)),
+    );
+    const total = roundCurrency(Math.max(0, subtotal - safeDescuento));
+    const safePagaCon =
+      metodo === 'Efectivo'
+        ? roundCurrency(Math.max(0, Number(pagaCon) || 0)) || total
+        : total;
+    const vuelto =
+      metodo === 'Efectivo'
+        ? roundCurrency(Math.max(0, safePagaCon - total))
+        : 0;
     const nRecibo = siguienteNroRecibo(historial);
     const fecha = getLocalDateTimeStr();
 
     const saleItems = scannerCart.map((x) => ({
       codigo: x.prod.codigo,
       nombre: x.prod.nombre,
-      precio: Number(x.prod.precio) || 0,
-      costo: Number(x.prod.costo) || 0,
+      precio: roundCurrency(Math.max(0, Number(x.prod.precio) || 0)),
+      costo: roundCurrency(Math.max(0, Number(x.prod.costo) || 0)),
       cantidad: x.cantidad,
       es_reparacion: false,
     }));
@@ -940,8 +1108,8 @@ export default function App() {
         ' (Escáner)',
       metodo_pago: metodo,
       total,
-      descuento,
-      paga_con: pagaCon,
+      descuento: safeDescuento,
+      paga_con: safePagaCon,
       vuelto,
       items: saleItems,
     };
@@ -960,9 +1128,9 @@ export default function App() {
       metodo_pago: metodo,
       items: saleItems,
       subtotal,
-      descuento,
+      descuento: safeDescuento,
       total,
-      paga_con: pagaCon,
+      paga_con: safePagaCon,
       vuelto,
     });
     notify('success', `Venta confirmada (${nRecibo}): ${formatSaleCount(scannerCart)}.`);
@@ -1007,9 +1175,13 @@ export default function App() {
           const parsed = parseInt((r.n_orden || '').replace(/\D+/g, ''), 10);
           return Number.isFinite(parsed) ? Math.max(max, parsed) : max;
         }, 1000) + 1;
+      const nextId = Math.max(
+        Date.now(),
+        ...reparaciones.map((r) => (Number(r.id) || 0) + 1),
+      );
 
       savedOrder = {
-        id: Date.now(),
+        id: nextId,
         n_orden: `TFX-${nextNum}`,
         cliente: data.cliente,
         telefono: data.telefono,
@@ -1049,14 +1221,28 @@ export default function App() {
 
   // Handlers: Inventory
   const handleSaveProduct = (product: Product, isEdit: boolean) => {
-    if (!isEdit && productos.some((p) => p.codigo === product.codigo)) {
-      notify('error', `Ya existe un repuesto con el código ${product.codigo}.`);
+    const cleanCode = product.codigo.trim();
+    if (
+      !isEdit &&
+      productos.some((p) => p.codigo.toLowerCase() === cleanCode.toLowerCase())
+    ) {
+      notify('error', `Ya existe un repuesto con el código ${cleanCode}.`);
       return;
     }
 
+    const sanitizedProduct: Product = {
+      ...product,
+      codigo: cleanCode,
+      nombre: product.nombre.trim(),
+      categoria: product.categoria.trim() || 'Repuestos',
+      stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
+      costo: roundCurrency(Math.max(0, Number(product.costo) || 0)),
+      precio: roundCurrency(Math.max(0, Number(product.precio) || 0)),
+    };
+
     const nextProductos = isEdit
-      ? productos.map((p) => (p.codigo === product.codigo ? product : p))
-      : [...productos, product];
+      ? productos.map((p) => (p.codigo === sanitizedProduct.codigo ? sanitizedProduct : p))
+      : [...productos, sanitizedProduct];
 
     setProductos(nextProductos);
     persistState(nextProductos, reparaciones, historial);
@@ -1094,13 +1280,35 @@ export default function App() {
     descuento: number;
     metodoPago: PaymentMethod;
     pagaCon: number;
-  }) => {
+  }): boolean => {
+    for (const item of items) {
+      if (item.es_reparacion && item.id) {
+        const latestRep = reparaciones.find((r) => r.id === item.id);
+        if (!latestRep || latestRep.estado === 'Retirado') {
+          notify(
+            'error',
+            `La orden ${item.nombre} ya fue retirada o no está disponible para cobrar.`,
+          );
+          return false;
+        }
+      } else if (item.codigo) {
+        const latestProd = productos.find((p) => p.codigo === item.codigo);
+        if (!latestProd || latestProd.stock < item.cantidad) {
+          notify(
+            'error',
+            `Stock insuficiente para "${item.nombre}" (disponible: ${latestProd?.stock ?? 0}).`,
+          );
+          return false;
+        }
+      }
+    }
+
     let nextProductos = [...productos];
     let nextReparaciones = [...reparaciones];
 
     let subtotal = 0;
     items.forEach((item) => {
-      subtotal += item.precio * item.cantidad;
+      subtotal += Math.max(0, Number(item.precio) || 0) * Math.max(1, item.cantidad);
       if (item.es_reparacion && item.id) {
         nextReparaciones = nextReparaciones.map((r) =>
           r.id === item.id ? {...r, estado: 'Retirado', senia: r.presupuesto} : r,
@@ -1114,18 +1322,31 @@ export default function App() {
       }
     });
 
-    const total = Math.max(0, subtotal - descuento);
-    const vuelto = Math.max(0, pagaCon - total);
+    subtotal = roundCurrency(subtotal);
+    const safeDescuento = roundCurrency(
+      Math.min(subtotal, Math.max(0, Number(descuento) || 0)),
+    );
+    const total = roundCurrency(Math.max(0, subtotal - safeDescuento));
+    const safePagaCon =
+      metodoPago === 'Efectivo'
+        ? roundCurrency(Math.max(0, Number(pagaCon) || 0)) || total
+        : total;
+    const vuelto =
+      metodoPago === 'Efectivo'
+        ? roundCurrency(Math.max(0, safePagaCon - total))
+        : 0;
     const nRecibo = siguienteNroRecibo(historial);
     const fecha = getLocalDateTimeStr();
 
     const saleItems = items.map((i) => ({
       nombre: i.nombre,
       cantidad: i.cantidad,
-      precio: i.precio,
+      precio: roundCurrency(Math.max(0, Number(i.precio) || 0)),
       costo: i.es_reparacion
         ? 0
-        : Number(productos.find((p) => p.codigo === i.codigo)?.costo) || 0,
+        : roundCurrency(
+            Math.max(0, Number(productos.find((p) => p.codigo === i.codigo)?.costo) || 0),
+          ),
       codigo: i.codigo,
       es_reparacion: i.es_reparacion,
     }));
@@ -1136,8 +1357,8 @@ export default function App() {
       detalle: items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', '),
       metodo_pago: metodoPago,
       total,
-      descuento,
-      paga_con: pagaCon,
+      descuento: safeDescuento,
+      paga_con: safePagaCon,
       vuelto,
       items: saleItems,
     };
@@ -1155,12 +1376,13 @@ export default function App() {
       metodo_pago: metodoPago,
       items: saleItems,
       subtotal,
-      descuento,
+      descuento: safeDescuento,
       total,
-      paga_con: pagaCon,
+      paga_con: safePagaCon,
       vuelto,
     });
     notify('success', `Cobro ${nRecibo} registrado con éxito.`);
+    return true;
   };
 
   const handleReprintSale = (sale: SaleRecord) => {
@@ -1169,17 +1391,29 @@ export default function App() {
         ? sale.items
         : [{nombre: sale.detalle, cantidad: 1, precio: sale.total}];
 
+    const descuento = roundCurrency(Math.max(0, Number(sale.descuento) || 0));
+    const total = roundCurrency(Math.max(0, Number(sale.total) || 0));
+    const subtotal = roundCurrency(total + descuento);
+    const pagaCon =
+      sale.metodo_pago === 'Efectivo'
+        ? roundCurrency(Math.max(0, Number(sale.paga_con ?? total) || 0))
+        : total;
+    const vuelto =
+      sale.metodo_pago === 'Efectivo'
+        ? roundCurrency(Math.max(0, Number(sale.vuelto ?? Math.max(0, pagaCon - total)) || 0))
+        : 0;
+
     setActiveReceipt({
       type: 'sale',
       n_recibo: sale.n_recibo,
       fecha: sale.fecha,
       metodo_pago: sale.metodo_pago,
       items,
-      subtotal: sale.total + (sale.descuento ?? 0),
-      descuento: sale.descuento ?? 0,
-      total: sale.total,
-      paga_con: sale.paga_con ?? sale.total,
-      vuelto: sale.vuelto ?? 0,
+      subtotal,
+      descuento,
+      total,
+      paga_con: pagaCon,
+      vuelto,
     });
   };
 
@@ -1232,11 +1466,21 @@ export default function App() {
         throw new Error('El archivo seleccionado no tiene el formato válido de TECH.');
       }
 
+      const sanitized = sanitizeImportedDataset({
+        productos: parsed.productos,
+        reparaciones: parsed.reparaciones,
+        historial: parsed.historial,
+      });
+
       if (sessionModeRef.current === 'cloud') {
-        setProductos(parsed.productos);
-        setReparaciones(parsed.reparaciones);
-        setHistorial(parsed.historial);
-        persistState(parsed.productos, parsed.reparaciones, parsed.historial);
+        setProductos(sanitized.productos);
+        setReparaciones(sanitized.reparaciones);
+        setHistorial(sanitized.historial);
+        persistState(
+          sanitized.productos,
+          sanitized.reparaciones,
+          sanitized.historial,
+        );
         notify('success', 'Respaldo restaurado y guardado en tu cuenta en la nube.');
         return;
       }
@@ -1245,11 +1489,7 @@ export default function App() {
         const res = await fetch('/api/backup/restore', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            productos: parsed.productos,
-            reparaciones: parsed.reparaciones,
-            historial: parsed.historial,
-          }),
+          body: JSON.stringify(sanitized),
         });
         const contentType = res.headers.get('content-type') || '';
         if (contentType.includes('application/json')) {
@@ -1271,9 +1511,9 @@ export default function App() {
       const nextRev = revisionRef.current + 1;
       const nextState: AppState = {
         revision: nextRev,
-        productos: parsed.productos,
-        reparaciones: parsed.reparaciones,
-        historial: parsed.historial,
+        productos: sanitized.productos,
+        reparaciones: sanitized.reparaciones,
+        historial: sanitized.historial,
       };
       revisionRef.current = nextRev;
       setProductos(nextState.productos);
@@ -1464,6 +1704,7 @@ export default function App() {
                       cloudUid={cloudUid}
                       onRequestGoogleLogin={() => {
                         setAuthError(null);
+                        setWelcomeStep('auth');
                         setWelcomeOpen(true);
                       }}
                       onOpenCustomerView={() => {
@@ -1502,6 +1743,7 @@ export default function App() {
             onImportBackup={handleImportBackup}
             onSwitchAccount={() => {
               setAuthError(null);
+              setWelcomeStep('auth');
               setWelcomeOpen(true);
             }}
             onSignOut={handleSignOut}
@@ -1568,10 +1810,19 @@ export default function App() {
 
       <WelcomeAuthModal
         open={welcomeOpen || (sessionMode === 'pending' && conflictState === null)}
+        step={welcomeStep}
         canDismiss={sessionMode !== 'pending'}
         loading={authLoading}
         statusMessage={authStatus}
         errorMessage={authError}
+        onStart={() => {
+          setAuthError(null);
+          setWelcomeStep('auth');
+        }}
+        onBackToWelcome={() => {
+          setAuthError(null);
+          setWelcomeStep('welcome');
+        }}
         onGoogleLogin={handleGoogleLogin}
         onContinueAsGuest={handleContinueAsGuest}
         onClose={() => setWelcomeOpen(false)}
@@ -1593,6 +1844,7 @@ export default function App() {
         onCancel={() => {
           setConflictState(null);
           if (sessionMode === 'pending') {
+            setWelcomeStep('auth');
             setWelcomeOpen(true);
           }
         }}

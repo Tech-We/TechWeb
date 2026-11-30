@@ -131,7 +131,7 @@ export function AccountFloatingMenu({
               <button
                 type="button"
                 onClick={() => onSetOpen(false)}
-                className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
                 aria-label="Cerrar menú de cuenta"
               >
                 <X className="w-4 h-4" />
@@ -153,7 +153,7 @@ export function AccountFloatingMenu({
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-white truncate">{displayName}</p>
                   {isCloudConnected && googleUser?.email && (
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-slate-300 truncate">
                       {googleUser.email}
                     </p>
                   )}
@@ -175,10 +175,10 @@ export function AccountFloatingMenu({
                 <span
                   className={`text-[11px] font-medium shrink-0 ${
                     syncState === 'error'
-                      ? 'text-red-400'
+                      ? 'text-red-300'
                       : syncState === 'saving' || manualCloudSaving || cloudRestoring
                         ? 'text-amber-300'
-                        : 'text-slate-400'
+                        : 'text-slate-300'
                   }`}
                 >
                   {isCloudConnected ? cloudSyncDetail : 'Modo local'}
@@ -196,14 +196,14 @@ export function AccountFloatingMenu({
                     onSetOpen(false);
                   }
                 }}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors shadow-sm cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold transition-colors shadow-sm cursor-pointer"
               >
                 {manualCloudSaving ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                 ) : (
                   <CloudUpload className="w-4 h-4 shrink-0" />
                 )}
-                <span>
+                <span className="min-w-0 text-left break-words">
                   {manualCloudSaving
                     ? 'Guardando copia en la nube...'
                     : 'Guardar copia en la nube'}
@@ -224,7 +224,7 @@ export function AccountFloatingMenu({
                 ) : (
                   <CloudDownload className="w-4 h-4 shrink-0 text-teal-700" />
                 )}
-                <span>
+                <span className="min-w-0 text-left break-words">
                   {cloudRestoring
                     ? 'Restableciendo desde la nube...'
                     : 'Restablecer copia en la nube'}
@@ -276,7 +276,7 @@ export function AccountFloatingMenu({
                     onSetOpen(false);
                     await onSignOut();
                   }}
-                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 text-xs font-semibold transition-colors min-w-0 text-center cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-red-700 bg-red-50 hover:bg-red-100 text-xs font-semibold transition-colors min-w-0 text-center cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Cerrar sesión</span>

@@ -63,17 +63,21 @@ export function productosDeVenta(
   productos: Product[],
 ): Array<{prod: Product; cantidad: number}> {
   const byKey = new Map<string, {prod: Product; cantidad: number}>();
+  const catalogByCode = new Map(
+    productos.map((p) => [p.codigo.toLowerCase(), p]),
+  );
+  const catalogByName = new Map(
+    productos.map((p) => [p.nombre.toLowerCase(), p]),
+  );
 
   if (Array.isArray(sale.items) && sale.items.length > 0) {
     for (const item of sale.items) {
       if (item.es_reparacion) continue;
       const prod =
         (item.codigo
-          ? productos.find((p) => p.codigo === item.codigo)
+          ? catalogByCode.get(item.codigo.toLowerCase())
           : undefined) ||
-        productos.find(
-          (p) => p.nombre.toLowerCase() === String(item.nombre || '').toLowerCase(),
-        );
+        catalogByName.get(String(item.nombre || '').toLowerCase());
       if (!prod) continue;
       const qty = Math.max(1, Number(item.cantidad) || 1);
       const prev = byKey.get(prod.codigo);
@@ -94,7 +98,7 @@ export function productosDeVenta(
     if (!match) continue;
     const qty = Math.max(1, parseInt(match[1], 10) || 1);
     const name = match[2].trim().toLowerCase();
-    const prod = productos.find((p) => p.nombre.toLowerCase() === name);
+    const prod = catalogByName.get(name);
     if (!prod) continue;
     const prev = byKey.get(prod.codigo);
     if (prev) {
@@ -112,7 +116,9 @@ export function resumenVentasProductos(
   productos: Product[],
 ): Map<string, ProductSaleSummary> {
   const map = new Map<string, ProductSaleSummary>();
-  const catalogByCode = new Map(productos.map((p) => [p.codigo, p]));
+  const catalogByCode = new Map(
+    productos.map((p) => [p.codigo.toLowerCase(), p]),
+  );
   const catalogByName = new Map(
     productos.map((p) => [p.nombre.toLowerCase(), p]),
   );
@@ -120,19 +126,22 @@ export function resumenVentasProductos(
   for (const sale of historial) {
     if (Array.isArray(sale.items) && sale.items.length > 0) {
       const subtotalItems = sale.items.reduce(
-        (s, it) => s + (Number(it.precio) || 0) * (Number(it.cantidad) || 1),
+        (s, it) => s + Math.max(0, Number(it.precio) || 0) * Math.max(0, Number(it.cantidad) || 0),
         0,
       );
-      const descuento = Number(sale.descuento) || 0;
+      const descuento = Math.max(0, Number(sale.descuento) || 0);
+      const expectedTotal = Math.max(0, subtotalItems - descuento);
+      const saleTotal = Math.max(0, Number(sale.total) || 0);
+      const wasEditedOrOverridden =
+        Boolean(sale.editado) || Math.abs(expectedTotal - saleTotal) > 0.01;
+      const targetNet = wasEditedOrOverridden ? saleTotal : expectedTotal;
       const factor =
-        subtotalItems > 0 && descuento > 0
-          ? Math.max(0, (subtotalItems - descuento) / subtotalItems)
-          : 1;
+        subtotalItems > 0 ? Math.max(0, targetNet / subtotalItems) : 1;
 
       for (const item of sale.items) {
         if (item.es_reparacion) continue;
         const catalogProd =
-          (item.codigo ? catalogByCode.get(item.codigo) : undefined) ||
+          (item.codigo ? catalogByCode.get(item.codigo.toLowerCase()) : undefined) ||
           catalogByName.get(String(item.nombre || '').toLowerCase());
         const key = catalogProd
           ? catalogProd.codigo
@@ -140,11 +149,11 @@ export function resumenVentasProductos(
             ? item.codigo
             : `n:${item.nombre}`;
         const qty = Math.max(0, Number(item.cantidad) || 0);
-        const unitPrice = Number(item.precio) || 0;
+        const unitPrice = Math.max(0, Number(item.precio) || 0);
         const unitCost =
           item.costo !== undefined
-            ? Number(item.costo) || 0
-            : Number(catalogProd?.costo) || 0;
+            ? Math.max(0, Number(item.costo) || 0)
+            : Math.max(0, Number(catalogProd?.costo) || 0);
         const ingreso = unitPrice * qty * factor;
         const costo = unitCost * qty;
 
@@ -168,15 +177,15 @@ export function resumenVentasProductos(
       const parsed = productosDeVenta(sale, productos);
       if (parsed.length > 0) {
         const rawSum = parsed.reduce(
-          (s, p) => s + (Number(p.prod.precio) || 0) * p.cantidad,
+          (s, p) => s + Math.max(0, Number(p.prod.precio) || 0) * p.cantidad,
           0,
         );
         const ratio =
           rawSum > 0 ? Math.max(0, (Number(sale.total) || 0) / rawSum) : 1;
 
         for (const {prod, cantidad} of parsed) {
-          const ingreso = (Number(prod.precio) || 0) * cantidad * ratio;
-          const costo = (Number(prod.costo) || 0) * cantidad;
+          const ingreso = Math.max(0, Number(prod.precio) || 0) * cantidad * ratio;
+          const costo = Math.max(0, Number(prod.costo) || 0) * cantidad;
           const existing = map.get(prod.codigo);
           if (existing) {
             existing.unidades += cantidad;
@@ -197,4 +206,24 @@ export function resumenVentasProductos(
   }
 
   return map;
+}
+
+export function calcularIngresosVentasExtra(
+  historial: SaleRecord[],
+  productos: Product[],
+): number {
+  let extra = 0;
+  for (const sale of historial) {
+    if (Array.isArray(sale.items) && sale.items.length > 0) {
+      continue;
+    }
+    const parsed = productosDeVenta(sale, productos);
+    if (parsed.length > 0) continue;
+    // Do not double-count standalone repair collection summaries already tracked via reparaciones
+    if (/\breparaci[oó]n\b/i.test(String(sale.detalle || ''))) {
+      continue;
+    }
+    extra += Math.max(0, Number(sale.total) || 0);
+  }
+  return extra;
 }

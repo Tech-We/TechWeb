@@ -26,7 +26,7 @@ export function ToastContainer({toasts, onDismiss}: ToastContainerProps) {
           ) : t.type === 'error' ? (
             <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
           ) : (
-            <Info className="w-4 h-4 text-teal-600 shrink-0" />
+            <Info className="w-4 h-4 text-teal-700 shrink-0" />
           );
 
         const borderClass =
@@ -46,7 +46,7 @@ export function ToastContainer({toasts, onDismiss}: ToastContainerProps) {
             <button
               type="button"
               onClick={() => onDismiss(t.id)}
-              className="text-slate-400 hover:text-slate-600 transition-colors p-0.5 shrink-0"
+              className="text-slate-500 hover:text-slate-800 transition-colors p-0.5 shrink-0"
               aria-label="Cerrar notificación"
             >
               <X className="w-4 h-4" />

@@ -7,7 +7,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import type {SaleRecord} from '../types';
-import {formatARS} from '../utils/format';
+import {formatARS, roundCurrency} from '../utils/format';
 import {exportSalesToExcel} from '../utils/excelExport';
 import {detectarVentasDuplicadas} from '../utils/salesAnalytics';
 import {formatearFechaCorta} from '../utils/thermalPrint';
@@ -43,10 +43,16 @@ export function HistorySection({
         return true;
       })
       .slice()
-      .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+      .sort(
+        (a, b) =>
+          String(b.fecha || '').localeCompare(String(a.fecha || '')) ||
+          String(b.n_recibo || '').localeCompare(String(a.n_recibo || '')),
+      );
   }, [historial, dateFrom, dateTo]);
 
-  const totalFiltered = filtered.reduce((sum, v) => sum + (v.total || 0), 0);
+  const totalFiltered = roundCurrency(
+    filtered.reduce((sum, v) => sum + (v.total || 0), 0),
+  );
 
   const handleExport = async () => {
     setExporting(true);
@@ -168,7 +174,7 @@ export function HistorySection({
                       <td className="py-3.5 px-4 text-xs text-slate-500 tabular-nums whitespace-nowrap">
                         {formatearFechaCorta(v.fecha)}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-800 min-w-[180px] max-w-sm break-words">
+                      <td className="py-3.5 px-4 text-slate-800 min-w-[180px] max-w-sm break-words [overflow-wrap:anywhere]">
                         <span>{v.detalle}</span>
                         {isDup && (
                           <span
@@ -180,7 +186,7 @@ export function HistorySection({
                           </span>
                         )}
                         {v.editado && (
-                          <span className="ml-1.5 text-xs italic text-slate-400">
+                          <span className="ml-1.5 text-xs italic text-slate-600">
                             (editada)
                           </span>
                         )}

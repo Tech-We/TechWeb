@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type {Html5Qrcode} from 'html5-qrcode';
 import type {CartItem, PaymentMethod, Product, RepairOrder} from '../types';
-import {formatARS} from '../utils/format';
+import {formatARS, roundCurrency} from '../utils/format';
 import {
   CLAVE_ZOOM,
   crearLectorCamara,
@@ -34,7 +34,7 @@ interface PosSectionProps {
     descuento: number;
     metodoPago: PaymentMethod;
     pagaCon: number;
-  }) => void;
+  }) => boolean | void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
 }
 
@@ -67,6 +67,8 @@ export function PosSection({
   const posCameraRef = useRef<Html5Qrcode | null>(null);
   const lastCamScanRef = useRef<{code: string; time: number}>({code: '', time: 0});
   const usbBufferRef = useRef<{buf: string; lastTime: number}>({buf: '', lastTime: 0});
+  const cartRef = useRef<CartItem[]>(cart);
+  cartRef.current = cart;
 
   useEffect(() => {
     barcodeInputRef.current?.focus();
@@ -79,6 +81,60 @@ export function PosSection({
       }
     };
   }, []);
+
+  // Keep cart maxStock & prices synchronized with live inventory/repairs updates
+  useEffect(() => {
+    setCart((prev) => {
+      if (prev.length === 0) return prev;
+      let changed = false;
+      const next: CartItem[] = [];
+      for (const item of prev) {
+        if (item.es_reparacion && item.id) {
+          const liveRep = reparaciones.find((r) => r.id === item.id);
+          if (!liveRep || liveRep.estado === 'Retirado') {
+            changed = true;
+            continue;
+          }
+          const liveSaldo = roundCurrency(
+            Math.max(0, (liveRep.presupuesto || 0) - (liveRep.senia || 0)),
+          );
+          if (liveSaldo !== item.precio) {
+            changed = true;
+            next.push({...item, precio: liveSaldo});
+          } else {
+            next.push(item);
+          }
+        } else if (item.codigo) {
+          const liveProd = productos.find((p) => p.codigo === item.codigo);
+          if (!liveProd || liveProd.stock <= 0) {
+            changed = true;
+            continue;
+          }
+          const cappedQty = Math.min(item.cantidad, liveProd.stock);
+          if (
+            cappedQty !== item.cantidad ||
+            liveProd.stock !== item.maxStock ||
+            liveProd.precio !== item.precio ||
+            liveProd.nombre !== item.nombre
+          ) {
+            changed = true;
+            next.push({
+              ...item,
+              nombre: liveProd.nombre,
+              precio: liveProd.precio,
+              cantidad: cappedQty,
+              maxStock: liveProd.stock,
+            });
+          } else {
+            next.push(item);
+          }
+        } else {
+          next.push(item);
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [productos, reparaciones]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -111,66 +167,68 @@ export function PosSection({
         return false;
       }
 
-      let addedOk = true;
-      setCart((prev) => {
-        const existing = prev.find(
-          (i) => !i.es_reparacion && i.codigo === prod.codigo,
-        );
-        if (existing) {
-          if (existing.cantidad >= prod.stock) {
-            addedOk = false;
-            onNotify(
-              'error',
-              `Sin stock suficiente de "${prod.nombre}" (disponible: ${prod.stock}).`,
-            );
-            return prev;
-          }
-          return prev.map((i) =>
-            !i.es_reparacion && i.codigo === prod.codigo
-              ? {...i, cantidad: i.cantidad + 1}
-              : i,
+      const currentCart = cartRef.current;
+      const existing = currentCart.find(
+        (i) => !i.es_reparacion && i.codigo === prod.codigo,
+      );
+      if (existing) {
+        if (existing.cantidad >= prod.stock) {
+          onNotify(
+            'error',
+            `Sin stock suficiente de "${prod.nombre}" (disponible: ${prod.stock}).`,
           );
+          return false;
         }
-        return [
-          ...prev,
-          {
-            codigo: prod.codigo,
-            nombre: prod.nombre,
-            precio: prod.precio,
-            cantidad: 1,
-            es_reparacion: false,
-            maxStock: prod.stock,
-          },
-        ];
-      });
-      return addedOk;
+        const nextCart = currentCart.map((i) =>
+          !i.es_reparacion && i.codigo === prod.codigo
+            ? {...i, cantidad: i.cantidad + 1, maxStock: prod.stock}
+            : i,
+        );
+        cartRef.current = nextCart;
+        setCart(nextCart);
+        return true;
+      }
+
+      const nextCart: CartItem[] = [
+        ...currentCart,
+        {
+          codigo: prod.codigo,
+          nombre: prod.nombre,
+          precio: prod.precio,
+          cantidad: 1,
+          es_reparacion: false,
+          maxStock: prod.stock,
+        },
+      ];
+      cartRef.current = nextCart;
+      setCart(nextCart);
+      return true;
     },
     [onNotify],
   );
 
   const addRepairToCart = useCallback(
     (rep: RepairOrder): boolean => {
-      const saldo = Math.max(0, (rep.presupuesto || 0) - (rep.senia || 0));
-      let addedOk = true;
-      setCart((prev) => {
-        const already = prev.some((i) => i.es_reparacion && i.id === rep.id);
-        if (already) {
-          addedOk = false;
-          onNotify('info', `La orden ${rep.n_orden} ya está en el carrito.`);
-          return prev;
-        }
-        return [
-          ...prev,
-          {
-            id: rep.id,
-            nombre: `Reparación ${rep.n_orden} (${rep.equipo})`,
-            precio: saldo,
-            cantidad: 1,
-            es_reparacion: true,
-          },
-        ];
-      });
-      return addedOk;
+      const saldo = roundCurrency(Math.max(0, (rep.presupuesto || 0) - (rep.senia || 0)));
+      const currentCart = cartRef.current;
+      const already = currentCart.some((i) => i.es_reparacion && i.id === rep.id);
+      if (already) {
+        onNotify('info', `La orden ${rep.n_orden} ya está en el carrito.`);
+        return false;
+      }
+      const nextCart: CartItem[] = [
+        ...currentCart,
+        {
+          id: rep.id,
+          nombre: `Reparación ${rep.n_orden} (${rep.equipo})`,
+          precio: saldo,
+          cantidad: 1,
+          es_reparacion: true,
+        },
+      ];
+      cartRef.current = nextCart;
+      setCart(nextCart);
+      return true;
     },
     [onNotify],
   );
@@ -334,50 +392,85 @@ export function PosSection({
   };
 
   const updateCartQty = (index: number, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((item, idx) => {
-          if (idx !== index) return item;
-          if (item.es_reparacion) return item;
-          const nextQty = item.cantidad + delta;
-          if (nextQty <= 0) return null;
-          if (item.maxStock !== undefined && nextQty > item.maxStock) {
-            onNotify('error', `Stock máximo disponible: ${item.maxStock} un.`);
-            return item;
-          }
-          return {...item, cantidad: nextQty};
-        })
-        .filter((x): x is CartItem => x !== null),
-    );
+    const currentCart = cartRef.current;
+    const target = currentCart[index];
+    if (!target || target.es_reparacion) return;
+
+    const liveStock = target.codigo
+      ? (productos.find((p) => p.codigo === target.codigo)?.stock ?? target.maxStock)
+      : target.maxStock;
+    const nextQty = target.cantidad + delta;
+
+    if (liveStock !== undefined && nextQty > liveStock) {
+      onNotify('error', `Stock máximo disponible: ${liveStock} un.`);
+      return;
+    }
+
+    const nextCart =
+      nextQty <= 0
+        ? currentCart.filter((_, idx) => idx !== index)
+        : currentCart.map((item, idx) =>
+            idx === index ? {...item, cantidad: nextQty, maxStock: liveStock} : item,
+          );
+    cartRef.current = nextCart;
+    setCart(nextCart);
   };
 
   const removeFromCart = (index: number) => {
-    setCart((prev) => prev.filter((_, idx) => idx !== index));
+    const nextCart = cartRef.current.filter((_, idx) => idx !== index);
+    cartRef.current = nextCart;
+    setCart(nextCart);
   };
 
-  const subtotal = cart.reduce((sum, item) => sum + item.precio * item.cantidad, 0);
-  const descuento = Math.max(0, parseFloat(descuentoStr || '0') || 0);
-  const total = Math.max(0, subtotal - descuento);
+  const subtotal = roundCurrency(
+    cart.reduce((sum, item) => sum + item.precio * item.cantidad, 0),
+  );
+  const rawDescuento = Math.max(0, parseFloat(descuentoStr || '0') || 0);
+  const descuento = roundCurrency(Math.min(subtotal, rawDescuento));
+  const total = roundCurrency(Math.max(0, subtotal - descuento));
+
+  const parsedPagaCon = parseFloat(pagaConStr || '0');
+  const hasExplicitCashInput =
+    metodoPago === 'Efectivo' &&
+    pagaConStr.trim() !== '' &&
+    Number.isFinite(parsedPagaCon) &&
+    parsedPagaCon > 0;
+  const cashInsufficient = hasExplicitCashInput && parsedPagaCon < total;
   const pagaConNum =
-    pagaConStr.trim() === '' || parseFloat(pagaConStr) === 0
+    metodoPago !== 'Efectivo'
       ? total
-      : Math.max(0, parseFloat(pagaConStr) || 0);
-  const vuelto = Math.max(0, pagaConNum - total);
+      : hasExplicitCashInput
+        ? roundCurrency(Math.max(0, parsedPagaCon))
+        : total;
+  const vuelto =
+    metodoPago !== 'Efectivo'
+      ? 0
+      : roundCurrency(Math.max(0, pagaConNum - total));
 
   const handleFinalize = () => {
     if (cart.length === 0) {
       onNotify('error', 'Agregá al menos un producto o reparación al carrito.');
       return;
     }
-    onCheckout({
+    if (cashInsufficient) {
+      onNotify(
+        'error',
+        `El monto ingresado (${formatARS(pagaConNum)}) es menor al total (${formatARS(total)}).`,
+      );
+      return;
+    }
+    const ok = onCheckout({
       items: cart,
       descuento,
       metodoPago,
       pagaCon: pagaConNum,
     });
-    setCart([]);
-    setDescuentoStr('0');
-    setPagaConStr('');
+    if (ok !== false) {
+      cartRef.current = [];
+      setCart([]);
+      setDescuentoStr('0');
+      setPagaConStr('');
+    }
   };
 
   return (
@@ -392,14 +485,14 @@ export function PosSection({
         {/* Left Catalog */}
         <div className="lg:col-span-8 min-w-0 w-full space-y-4">
           {/* Segmented Switch */}
-          <div className="bg-white p-1.5 rounded-xl border border-slate-200 grid grid-cols-2 gap-1.5">
+          <div className="bg-white p-1.5 rounded-xl border border-slate-200 grid grid-cols-2 gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => setPosTab('productos')}
-              className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors min-w-0 ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors min-w-0 cursor-pointer ${
                 posTab === 'productos'
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
               <Package className="w-4 h-4 shrink-0" />
@@ -408,10 +501,10 @@ export function PosSection({
             <button
               type="button"
               onClick={() => setPosTab('reparaciones')}
-              className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors min-w-0 ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors min-w-0 cursor-pointer ${
                 posTab === 'reparaciones'
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
               <Wrench className="w-4 h-4 shrink-0" />
@@ -430,8 +523,8 @@ export function PosSection({
               </label>
             </div>
 
-            <div className="flex items-stretch rounded-lg border-2 border-teal-600 overflow-hidden bg-white min-w-0 w-full">
-              <div className="flex items-center pl-2.5 sm:pl-3 text-teal-600 shrink-0">
+            <div className="flex items-stretch rounded-lg border-2 border-teal-700 overflow-hidden bg-white min-w-0 w-full">
+              <div className="flex items-center pl-2.5 sm:pl-3 text-teal-700 shrink-0">
                 <ScanBarcode className="w-5 h-5" />
               </div>
               <input
@@ -443,12 +536,12 @@ export function PosSection({
                 onChange={(e) => setBarcodeInput(e.target.value)}
                 onKeyDown={handleBarcodeKeyDown}
                 placeholder="Código o N° orden..."
-                className="flex-1 min-w-0 px-2.5 sm:px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                className="flex-1 min-w-0 px-2.5 sm:px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-500 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleManualBarcodeSubmit}
-                className="px-3 bg-teal-50 hover:bg-teal-100 text-teal-800 border-l border-teal-100 transition-colors shrink-0"
+                className="px-3 bg-teal-50 hover:bg-teal-100 text-teal-800 border-l border-teal-100 transition-colors shrink-0 cursor-pointer"
                 title="Buscar código"
                 aria-label="Buscar código"
               >
@@ -457,7 +550,7 @@ export function PosSection({
               <button
                 type="button"
                 onClick={toggleCameraPOS}
-                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {cameraActive ? (
                   <>
@@ -498,12 +591,12 @@ export function PosSection({
                     </div>
                   </div>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 pt-1">
                   <span className="min-w-0 break-words">Apunte al código: cada lectura se suma al carrito.</span>
                   <button
                     type="button"
                     onClick={stopCameraPOS}
-                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0"
+                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0 cursor-pointer"
                   >
                     Cerrar cámara
                   </button>
@@ -514,7 +607,7 @@ export function PosSection({
             {lastScanStatus && (
               <p
                 className={`text-xs font-medium break-words ${
-                  lastScanStatus.ok ? 'text-emerald-700' : 'text-red-600'
+                  lastScanStatus.ok ? 'text-emerald-700' : 'text-red-700'
                 }`}
               >
                 {lastScanStatus.message}
@@ -522,13 +615,13 @@ export function PosSection({
             )}
 
             <div className="relative min-w-0">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por nombre, código o N° de orden..."
-                className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
+                className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-teal-600"
               />
             </div>
           </div>
@@ -536,7 +629,7 @@ export function PosSection({
           {/* Grid Items */}
           {posTab === 'productos' ? (
             filteredProducts.length === 0 ? (
-              <div className="bg-white rounded-xl border border-slate-200 py-12 px-4 text-center text-sm text-slate-500">
+              <div className="bg-white rounded-xl border border-slate-200 py-12 px-4 text-center text-sm text-slate-600">
                 No se encontraron repuestos o accesorios.
               </div>
             ) : (
@@ -547,14 +640,14 @@ export function PosSection({
                     type="button"
                     onClick={() => addProductToCart(p)}
                     disabled={p.stock <= 0}
-                    className={`w-full min-w-0 overflow-hidden text-left bg-white rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
+                    className={`w-full min-w-0 overflow-hidden text-left rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
                       p.stock <= 0
-                        ? 'border-slate-200 opacity-55 cursor-not-allowed'
-                        : 'border-slate-200 hover:border-teal-500 hover:bg-teal-50/20 cursor-pointer'
+                        ? 'bg-slate-50 border-slate-200 opacity-75 cursor-not-allowed'
+                        : 'bg-white border-slate-200 hover:border-teal-600 hover:bg-teal-50/30 cursor-pointer'
                     }`}
                   >
                     <div className="w-full min-w-0">
-                      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-600 mb-1.5 min-w-0">
                         <span className="truncate min-w-0">{p.categoria}</span>
                         <span className="font-mono shrink-0 max-w-[45%] truncate">#{p.codigo}</span>
                       </div>
@@ -566,7 +659,7 @@ export function PosSection({
                     <div className="w-full flex flex-wrap items-baseline justify-between gap-2 pt-2 border-t border-slate-100 min-w-0">
                       <span
                         className={`text-xs font-semibold tabular-nums ${
-                          p.stock <= 2 ? 'text-red-600' : 'text-slate-500'
+                          p.stock <= 2 ? 'text-red-700' : 'text-slate-600'
                         }`}
                       >
                         Stock: {p.stock} un.
@@ -580,7 +673,7 @@ export function PosSection({
               </div>
             )
           ) : pendingRepairs.length === 0 ? (
-            <div className="bg-white rounded-xl border border-slate-200 py-12 px-4 text-center text-sm text-slate-500">
+            <div className="bg-white rounded-xl border border-slate-200 py-12 px-4 text-center text-sm text-slate-600">
               No hay reparaciones pendientes de cobro.
             </div>
           ) : (
@@ -592,23 +685,23 @@ export function PosSection({
                     key={r.id}
                     type="button"
                     onClick={() => addRepairToCart(r)}
-                    className="w-full min-w-0 overflow-hidden text-left bg-white rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50/20 p-4 transition-colors flex flex-col justify-between gap-3"
+                    className="w-full min-w-0 overflow-hidden text-left bg-white rounded-xl border border-slate-200 hover:border-teal-600 hover:bg-teal-50/30 p-4 transition-colors flex flex-col justify-between gap-3 cursor-pointer"
                   >
                     <div className="w-full min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5 min-w-0">
                         <span className="font-mono font-bold text-slate-900 truncate">
                           {r.n_orden}
                         </span>
-                        <span className="font-semibold text-amber-700 shrink-0">{r.estado}</span>
+                        <span className="font-semibold text-amber-800 shrink-0">{r.estado}</span>
                       </div>
                       <h3 className="text-sm font-bold text-slate-900 break-words [overflow-wrap:anywhere]">{r.equipo}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5 break-words [overflow-wrap:anywhere]">
+                      <p className="text-xs text-slate-600 mt-0.5 break-words [overflow-wrap:anywhere]">
                         {r.cliente} · Presupuesto {formatARS(r.presupuesto, false)} (Seña{' '}
                         {formatARS(r.senia, false)})
                       </p>
                     </div>
                     <div className="w-full flex flex-wrap items-baseline justify-between gap-2 pt-2 border-t border-slate-100 min-w-0">
-                      <span className="text-xs font-medium text-slate-500">
+                      <span className="text-xs font-medium text-slate-600">
                         Saldo a cobrar
                       </span>
                       <span className="text-base font-bold text-teal-700 tabular-nums break-words">
@@ -625,37 +718,40 @@ export function PosSection({
         {/* Right Sticky Cart */}
         <div className="lg:col-span-4 min-w-0 w-full bg-white rounded-xl border border-slate-200 p-4 sm:p-5 lg:sticky lg:top-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 min-w-0">
-            <div className="flex items-center gap-2">
-              <ShoppingCart className="w-4 h-4 text-teal-600" />
-              <h2 className="text-base font-bold text-slate-900">Carrito de Cobro</h2>
+            <div className="flex items-center gap-2 min-w-0">
+              <ShoppingCart className="w-4 h-4 text-teal-700 shrink-0" />
+              <h2 className="text-base font-bold text-slate-900 truncate">Carrito de Cobro</h2>
             </div>
             {cart.length > 0 && (
               <button
                 type="button"
-                onClick={() => setCart([])}
-                className="text-xs font-semibold text-red-600 hover:text-red-700"
+                onClick={() => {
+                  cartRef.current = [];
+                  setCart([]);
+                }}
+                className="text-xs font-semibold text-red-700 hover:text-red-800 cursor-pointer"
               >
                 Vaciar
               </button>
             )}
           </div>
 
-          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 min-w-0">
             {cart.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
+              <p className="py-8 text-center text-sm text-slate-600">
                 El carrito está vacío. Seleccioná un producto o reparación.
               </p>
             ) : (
               cart.map((item, idx) => (
                 <div
                   key={`${item.es_reparacion ? 'rep' : 'prod'}-${item.id ?? item.codigo}`}
-                  className="py-2.5 flex items-center justify-between gap-2"
+                  className="py-2.5 flex items-center justify-between gap-2 min-w-0"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {item.nombre}
                     </p>
-                    <p className="text-xs text-slate-500 tabular-nums">
+                    <p className="text-xs text-slate-600 tabular-nums">
                       {formatARS(item.precio, false)} c/u
                     </p>
                   </div>
@@ -665,7 +761,7 @@ export function PosSection({
                       <button
                         type="button"
                         onClick={() => updateCartQty(idx, -1)}
-                        className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                        className="p-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
                         aria-label="Restar unidad"
                       >
                         <Minus className="w-3 h-3" />
@@ -676,7 +772,7 @@ export function PosSection({
                       <button
                         type="button"
                         onClick={() => updateCartQty(idx, 1)}
-                        className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                        className="p-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
                         aria-label="Sumar unidad"
                       >
                         <Plus className="w-3 h-3" />
@@ -684,14 +780,14 @@ export function PosSection({
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-xs font-bold text-teal-700 tabular-nums">
                       {formatARS(item.precio * item.cantidad, false)}
                     </span>
                     <button
                       type="button"
                       onClick={() => removeFromCart(idx)}
-                      className="text-slate-400 hover:text-red-600 p-1"
+                      className="text-slate-500 hover:text-red-700 p-1 cursor-pointer"
                       aria-label="Quitar del carrito"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -703,23 +799,30 @@ export function PosSection({
           </div>
 
           <div className="border-t border-slate-200 pt-3 space-y-2.5 text-sm min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 min-w-0">
               <span>Subtotal</span>
               <span className="font-semibold tabular-nums break-words">{formatARS(subtotal)}</span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 min-w-0">
               <label htmlFor="pos-discount">Descuento ($)</label>
               <input
                 id="pos-discount"
                 type="number"
                 min="0"
+                max={subtotal}
                 step="0.01"
                 value={descuentoStr}
                 onChange={(e) => setDescuentoStr(e.target.value)}
-                className="w-28 max-w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-right font-semibold tabular-nums text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-28 max-w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-semibold tabular-nums text-slate-900 focus:outline-none focus:border-teal-600"
               />
             </div>
+
+            {rawDescuento > subtotal && subtotal > 0 && (
+              <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                El descuento se ajustó al subtotal ({formatARS(subtotal)}).
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-base font-bold text-slate-900 min-w-0">
               <span>Total a Cobrar</span>
@@ -727,19 +830,25 @@ export function PosSection({
             </div>
           </div>
 
-          <div className="space-y-3 pt-1">
-            <div>
+          <div className="space-y-3 pt-1 min-w-0">
+            <div className="min-w-0">
               <label
                 htmlFor="pos-payment-method"
-                className="block text-xs font-semibold text-slate-600 mb-1"
+                className="block text-xs font-semibold text-slate-700 mb-1"
               >
                 Método de Pago
               </label>
               <select
                 id="pos-payment-method"
                 value={metodoPago}
-                onChange={(e) => setMetodoPago(e.target.value as PaymentMethod)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                onChange={(e) => {
+                  const nextMethod = e.target.value as PaymentMethod;
+                  setMetodoPago(nextMethod);
+                  if (nextMethod !== 'Efectivo') {
+                    setPagaConStr('');
+                  }
+                }}
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-teal-600"
               >
                 <option value="Efectivo">Efectivo</option>
                 <option value="Transferencia">Transferencia</option>
@@ -748,42 +857,56 @@ export function PosSection({
               </select>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label
-                  htmlFor="pos-paga-con"
-                  className="block text-xs font-semibold text-slate-600 mb-1"
-                >
-                  Paga con ($)
-                </label>
-                <input
-                  id="pos-paga-con"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={pagaConStr}
-                  onChange={(e) => setPagaConStr(e.target.value)}
-                  placeholder={String(total)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold tabular-nums text-slate-900 focus:outline-none focus:border-teal-600"
-                />
-              </div>
+            {metodoPago === 'Efectivo' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                <div className="min-w-0">
+                  <label
+                    htmlFor="pos-paga-con"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Paga con ($)
+                  </label>
+                  <input
+                    id="pos-paga-con"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={pagaConStr}
+                    onChange={(e) => setPagaConStr(e.target.value)}
+                    placeholder={String(total)}
+                    className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold tabular-nums text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-teal-600"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Vuelto ($)
-                </label>
-                <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-bold text-teal-700 tabular-nums">
-                  {formatARS(vuelto)}
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Vuelto ($)
+                  </label>
+                  <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-bold text-teal-700 tabular-nums truncate">
+                    {formatARS(vuelto)}
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2 text-xs text-slate-700 min-w-0">
+                <span className="font-medium">Pago exacto ({metodoPago})</span>
+                <span className="font-bold text-teal-700 tabular-nums shrink-0">{formatARS(total)}</span>
+              </div>
+            )}
+
+            {cashInsufficient && (
+              <p className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 break-words">
+                Faltan {formatARS(roundCurrency(total - pagaConNum))} para cubrir el total.
+              </p>
+            )}
 
             <button
               type="button"
               onClick={handleFinalize}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition-colors"
+              disabled={cashInsufficient}
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>Finalizar y Cobrar</span>
             </button>
           </div>

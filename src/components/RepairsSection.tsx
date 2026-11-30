@@ -1,8 +1,9 @@
 import {useMemo, useState} from 'react';
 import {Plus, Search, Printer, Trash2, Pencil, FileSpreadsheet} from 'lucide-react';
 import type {RepairOrder, RepairStatus} from '../types';
-import {formatARS} from '../utils/format';
+import {formatARS, roundCurrency} from '../utils/format';
 import {exportRepairsToExcel} from '../utils/excelExport';
+import {formatearFechaCorta} from '../utils/thermalPrint';
 
 interface RepairsSectionProps {
   reparaciones: RepairOrder[];
@@ -66,7 +67,7 @@ export function RepairsSection({
           <button
             type="button"
             onClick={onNewRepair}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors max-w-full"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors max-w-full"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>Ingresar Dispositivo</span>
@@ -86,13 +87,13 @@ export function RepairsSection({
       {/* Filters Bar */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 min-w-0">
         <div className="relative flex-1 md:max-w-md min-w-0">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar por N° orden, cliente, teléfono o equipo..."
-            className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
+            className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-teal-600"
           />
         </div>
 
@@ -141,23 +142,26 @@ export function RepairsSection({
                 </tr>
               ) : (
                 filtered.map((r) => {
-                  const saldo = Math.max(0, (r.presupuesto || 0) - (r.senia || 0));
+                  const saldo =
+                    r.estado === 'Retirado'
+                      ? 0
+                      : roundCurrency(Math.max(0, (r.presupuesto || 0) - (r.senia || 0)));
                   return (
                     <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-4 font-mono text-xs font-bold text-slate-900 whitespace-nowrap">
                         {r.n_orden}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                        {r.fecha}
+                      <td className="py-3.5 px-4 text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                        {formatearFechaCorta(r.fecha)}
                       </td>
-                      <td className="py-3.5 px-4 max-w-[200px] break-words">
+                      <td className="py-3.5 px-4 max-w-[200px] break-words [overflow-wrap:anywhere]">
                         <div className="font-semibold text-slate-900">{r.cliente}</div>
                         <div className="text-xs text-slate-500 tabular-nums">
                           {r.telefono || '-'}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-900 max-w-[220px] break-words">{r.equipo}</td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs break-words">
+                      <td className="py-3.5 px-4 font-medium text-slate-900 max-w-[220px] break-words [overflow-wrap:anywhere]">{r.equipo}</td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs break-words [overflow-wrap:anywhere]">
                         <span className="line-clamp-2">{r.falla || 'Revisión técnica'}</span>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -177,11 +181,11 @@ export function RepairsSection({
                         <div className="font-bold text-slate-900">
                           {formatARS(r.presupuesto, false)}
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-slate-600">
                           Seña {formatARS(r.senia, false)} · Resta{' '}
                           <span
                             className={
-                              saldo > 0 ? 'text-red-600 font-semibold' : 'text-emerald-600 font-semibold'
+                              saldo > 0 ? 'text-red-700 font-semibold' : 'text-emerald-700 font-semibold'
                             }
                           >
                             {formatARS(saldo, false)}

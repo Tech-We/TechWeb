@@ -85,7 +85,7 @@ export function Sidebar({
                   <span className="block text-sm font-bold tracking-wide text-teal-400 leading-tight">
                     TECH
                   </span>
-                  <span className="block text-[11px] text-slate-400 truncate">
+                  <span className="block text-[11px] text-slate-300 truncate">
                     Servicio Técnico
                   </span>
                 </div>
@@ -139,7 +139,7 @@ export function Sidebar({
                 >
                   <Icon
                     className={`w-5 h-5 shrink-0 ${
-                      isActive ? 'text-teal-400' : 'text-slate-400'
+                      isActive ? 'text-teal-400' : 'text-slate-300'
                     }`}
                   />
                   {!collapsed && <span className="truncate">{item.label}</span>}

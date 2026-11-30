@@ -32,7 +32,7 @@ import type {
   RepairStatus,
   SaleRecord,
 } from '../types';
-import {formatARS} from '../utils/format';
+import {formatARS, roundCurrency} from '../utils/format';
 import {
   TICKET_CSS,
   buildRepairTicketHTML,
@@ -100,9 +100,14 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
 
   if (!open) return null;
 
-  const presNum = parseFloat(presupuesto || '0') || 0;
-  const seniaNum = estado === 'Retirado' ? presNum : parseFloat(senia || '0') || 0;
-  const saldoRestante = Math.max(0, presNum - seniaNum);
+  const presNum = roundCurrency(Math.max(0, parseFloat(presupuesto || '0') || 0));
+  const rawCostoRepuesto = roundCurrency(
+    Math.max(0, parseFloat(costoRepuesto || '0') || 0),
+  );
+  const rawSenia = roundCurrency(Math.max(0, parseFloat(senia || '0') || 0));
+  const seniaExceeds = estado !== 'Retirado' && rawSenia > presNum;
+  const seniaNum = estado === 'Retirado' ? presNum : Math.min(presNum, rawSenia);
+  const saldoRestante = roundCurrency(Math.max(0, presNum - seniaNum));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,7 +121,7 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
       estado,
       presupuesto: presNum,
       senia: seniaNum,
-      costo_repuesto: parseFloat(costoRepuesto || '0') || 0,
+      costo_repuesto: rawCostoRepuesto,
     });
   };
 
@@ -143,8 +148,8 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Cliente *
               </label>
@@ -154,11 +159,11 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
                 value={cliente}
                 onChange={(e) => setCliente(e.target.value)}
                 placeholder="Nombre completo"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Teléfono
               </label>
@@ -167,7 +172,7 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
                 value={telefono}
                 onChange={(e) => setTelefono(e.target.value)}
                 placeholder="Ej: 381 1234567"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
               />
             </div>
           </div>
@@ -199,8 +204,8 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-red-700 mb-1">
                 Costo Repuesto (Interno $)
               </label>
@@ -210,21 +215,21 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
                 min="0"
                 value={costoRepuesto}
                 onChange={(e) => setCostoRepuesto(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-red-200 bg-red-50/30 text-sm tabular-nums focus:outline-none focus:border-red-500"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-red-200 bg-red-50/30 text-sm tabular-nums focus:outline-none focus:border-red-500"
               />
-              <span className="block text-[11px] text-slate-500 mt-0.5">
+              <span className="block text-[11px] text-slate-600 mt-0.5">
                 Oculto en el ticket del cliente.
               </span>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Estado
               </label>
               <select
                 value={estado}
                 onChange={(e) => setEstado(e.target.value as RepairStatus)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
               >
                 <option value="En Reparación">En Reparación</option>
                 <option value="Listo para Entregar">Listo para Entregar</option>
@@ -233,8 +238,8 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Presupuesto ($)
               </label>
@@ -244,11 +249,11 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
                 min="0"
                 value={presupuesto}
                 onChange={(e) => setPresupuesto(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Seña Abonada ($)
               </label>
@@ -259,8 +264,13 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
                 disabled={estado === 'Retirado'}
                 value={estado === 'Retirado' ? String(presNum) : senia}
                 onChange={(e) => setSenia(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600 disabled:bg-slate-100"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600 disabled:bg-slate-100"
               />
+              {seniaExceeds && (
+                <p className="text-[11px] text-amber-800 mt-1">
+                  La seña supera el presupuesto y se ajustará a {formatARS(presNum)}.
+                </p>
+              )}
             </div>
           </div>
 
@@ -273,13 +283,13 @@ export function RepairModal({open, editingOrder, onClose, onSave}: RepairModalPr
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold"
             >
               <Check className="w-4 h-4" />
               <span>{editingOrder ? 'Actualizar Orden' : 'Guardar Orden'}</span>
@@ -331,14 +341,17 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!codigo.trim() || !nombre.trim()) return;
+    const parsedStock = parseInt(stock || '0', 10);
+    const parsedCosto = parseFloat(costo || '0');
+    const parsedPrecio = parseFloat(precio || '0');
     onSave(
       {
         codigo: codigo.trim(),
         nombre: nombre.trim(),
         categoria: categoria.trim() || 'Repuestos',
-        stock: Math.max(0, parseInt(stock || '0', 10) || 0),
-        costo: Math.max(0, parseFloat(costo || '0') || 0),
-        precio: Math.max(0, parseFloat(precio || '0') || 0),
+        stock: Number.isFinite(parsedStock) ? Math.max(0, parsedStock) : 0,
+        costo: roundCurrency(Number.isFinite(parsedCosto) ? Math.max(0, parsedCosto) : 0),
+        precio: roundCurrency(Number.isFinite(parsedPrecio) ? Math.max(0, parsedPrecio) : 0),
       },
       Boolean(editingProduct),
     );
@@ -365,8 +378,8 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Código de Barras *
               </label>
@@ -377,11 +390,11 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
                 value={codigo}
                 onChange={(e) => setCodigo(e.target.value)}
                 placeholder="Ej: 2006"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-sm read-only:bg-slate-100 focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 font-mono text-sm read-only:bg-slate-100 focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Categoría
               </label>
@@ -390,7 +403,7 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
                 value={categoria}
                 onChange={(e) => setCategoria(e.target.value)}
                 placeholder="Repuestos"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
               />
             </div>
           </div>
@@ -409,8 +422,8 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 min-w-0">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Stock
               </label>
@@ -419,11 +432,11 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
                 min="0"
                 value={stock}
                 onChange={(e) => setStock(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Costo ($)
               </label>
@@ -433,11 +446,11 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
                 step="0.01"
                 value={costo}
                 onChange={(e) => setCosto(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Precio ($)
               </label>
@@ -447,7 +460,7 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
                 step="0.01"
                 value={precio}
                 onChange={(e) => setPrecio(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
           </div>
@@ -456,13 +469,13 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+              className="px-5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold"
             >
               {editingProduct ? 'Guardar Cambios' : 'Agregar Producto'}
             </button>
@@ -524,7 +537,7 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
       <div className="bg-slate-100 rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+        <div className="bg-teal-700 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Printer className="w-4 h-4 shrink-0" />
             <h2 className="text-base font-bold truncate">
@@ -536,7 +549,7 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="text-teal-100 hover:text-white p-1 shrink-0"
+            className="text-white/85 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
@@ -551,7 +564,7 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
                 src={watermarkUrl}
                 alt=""
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[230px] h-[135px] object-contain opacity-[0.09] z-0 print:hidden"
+                className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[230px] max-w-[78%] h-[135px] object-contain opacity-[0.09] z-0 print:hidden"
               />
             )}
             <div
@@ -577,14 +590,14 @@ export function ReceiptModal({receipt, onClose}: ReceiptModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cerrar
             </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir</span>
@@ -673,12 +686,19 @@ export function ScannerCheckoutModal({
   };
 
   useEffect(() => {
-    if (!open) {
-      stopModalCamera();
-      setCameraError(null);
-      setLastScannedCode(null);
+    if (!open || items.length === 0) {
+      if (!open) {
+        stopModalCamera();
+        setCameraError(null);
+        setLastScannedCode(null);
+      }
+      if (items.length === 0) {
+        setDescuentoStr('0');
+        setPagaConStr('0');
+        setCodigoExtra('');
+      }
     }
-  }, [open]);
+  }, [open, items.length]);
 
   useEffect(() => {
     return () => {
@@ -740,19 +760,27 @@ export function ScannerCheckoutModal({
     }
   };
 
-  const subtotal = items.reduce(
-    (s, x) => s + (Number(x.prod.precio) || 0) * x.cantidad,
-    0,
+  const subtotal = roundCurrency(
+    items.reduce(
+      (s, x) => s + Math.max(0, Number(x.prod.precio) || 0) * Math.max(0, x.cantidad),
+      0,
+    ),
   );
-  const descuento = Math.min(
-    subtotal,
+  const rawDescuento = roundCurrency(
     Math.max(0, parseFloat(descuentoStr || '0') || 0),
   );
-  const total = Math.max(0, subtotal - descuento);
-  const pagaConIngresado = parseFloat(pagaConStr || '0') || 0;
+  const descuentoExceeds = rawDescuento > subtotal;
+  const descuento = roundCurrency(Math.min(subtotal, rawDescuento));
+  const total = roundCurrency(Math.max(0, subtotal - descuento));
+  const pagaConIngresado = roundCurrency(
+    Math.max(0, parseFloat(pagaConStr || '0') || 0),
+  );
+  const cashInsufficient =
+    metodo === 'Efectivo' && pagaConIngresado > 0 && pagaConIngresado < total;
   const pagaCon =
     metodo === 'Efectivo' && pagaConIngresado > 0 ? pagaConIngresado : total;
-  const vuelto = Math.max(0, pagaCon - total);
+  const vuelto =
+    metodo === 'Efectivo' ? roundCurrency(Math.max(0, pagaCon - total)) : 0;
 
   const previewHtml = useMemo(() => {
     if (!open || items.length === 0) return '';
@@ -788,7 +816,7 @@ export function ScannerCheckoutModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
       <div className="bg-slate-100 rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+        <div className="bg-teal-700 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <ScanBarcode className="w-4 h-4 shrink-0" />
             <h2 className="text-base font-bold truncate">Confirmar venta (Escáner)</h2>
@@ -799,7 +827,7 @@ export function ScannerCheckoutModal({
               stopModalCamera();
               onKeepScanning();
             }}
-            className="text-teal-100 hover:text-white p-1 shrink-0"
+            className="text-white/85 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
@@ -958,15 +986,21 @@ export function ScannerCheckoutModal({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Método de pago
               </label>
               <select
                 value={metodo}
-                onChange={(e) => setMetodo(e.target.value as PaymentMethod)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:border-teal-600"
+                onChange={(e) => {
+                  const next = e.target.value as PaymentMethod;
+                  setMetodo(next);
+                  if (next !== 'Efectivo') {
+                    setPagaConStr('0');
+                  }
+                }}
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:border-teal-600"
               >
                 <option value="Efectivo">Efectivo</option>
                 <option value="Transferencia">Transferencia</option>
@@ -975,8 +1009,8 @@ export function ScannerCheckoutModal({
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Descuento ($)
               </label>
               <input
@@ -985,13 +1019,13 @@ export function ScannerCheckoutModal({
                 step="0.01"
                 value={descuentoStr}
                 onChange={(e) => setDescuentoStr(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
 
-            {metodo === 'Efectivo' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+            {metodo === 'Efectivo' ? (
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Paga con ($)
                 </label>
                 <input
@@ -1000,14 +1034,39 @@ export function ScannerCheckoutModal({
                   step="0.01"
                   value={pagaConStr}
                   onChange={(e) => setPagaConStr(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums focus:outline-none focus:border-teal-600"
+                  className={`w-full min-w-0 px-3 py-2 rounded-lg border bg-white text-sm tabular-nums focus:outline-none ${
+                    cashInsufficient
+                      ? 'border-red-400 focus:border-red-600'
+                      : 'border-slate-300 focus:border-teal-600'
+                  }`}
                 />
+              </div>
+            ) : (
+              <div className="min-w-0 flex flex-col justify-end">
+                <span className="text-xs font-semibold text-slate-700 mb-1">
+                  Importe exacto
+                </span>
+                <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 truncate">
+                  {metodo} ({formatARS(total, false)})
+                </div>
               </div>
             )}
           </div>
 
+          {descuentoExceeds && (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              El descuento ingresado supera el subtotal y se aplicará hasta {formatARS(subtotal)}.
+            </p>
+          )}
+
+          {cashInsufficient && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              El monto ingresado en efectivo ({formatARS(pagaConIngresado)}) es menor al total ({formatARS(total)}).
+            </p>
+          )}
+
           <div>
-            <p className="text-[11px] text-slate-500 text-center mb-2">
+            <p className="text-[11px] text-slate-600 text-center mb-2">
               Vista previa del ticket antes de confirmar
             </p>
             <style>{TICKET_CSS}</style>
@@ -1017,7 +1076,7 @@ export function ScannerCheckoutModal({
                   src={watermarkUrl}
                   alt=""
                   aria-hidden="true"
-                  className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[230px] h-[135px] object-contain opacity-[0.09] z-0 print:hidden"
+                  className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[230px] max-w-[78%] h-[135px] object-contain opacity-[0.09] z-0 print:hidden"
                 />
               )}
               <div
@@ -1033,9 +1092,12 @@ export function ScannerCheckoutModal({
             type="button"
             onClick={() => {
               stopModalCamera();
+              setDescuentoStr('0');
+              setPagaConStr('0');
+              setCodigoExtra('');
               onCancelSale();
             }}
-            className="px-3 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold"
+            className="px-3 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-bold"
           >
             Cancelar venta
           </button>
@@ -1053,13 +1115,16 @@ export function ScannerCheckoutModal({
             </button>
             <button
               type="button"
+              disabled={items.length === 0 || cashInsufficient}
               onClick={() => {
+                if (cashInsufficient || items.length === 0) return;
                 stopModalCamera();
                 onConfirmSale({metodo, descuento, pagaCon});
                 setDescuentoStr('0');
                 setPagaConStr('0');
+                setCodigoExtra('');
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold"
             >
               <Check className="w-4 h-4" />
               <span>Confirmar venta</span>
@@ -1093,6 +1158,7 @@ export function EditSaleModal({
   const [metodo, setMetodo] = useState('Efectivo');
   const [totalStr, setTotalStr] = useState('0');
   const [restoreStock, setRestoreStock] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (sale) {
@@ -1101,6 +1167,7 @@ export function EditSaleModal({
       setMetodo(sale.metodo_pago || 'Efectivo');
       setTotalStr(String(Number(sale.total) || 0));
       setRestoreStock(true);
+      setFormError(null);
     }
   }, [sale]);
 
@@ -1113,10 +1180,19 @@ export function EditSaleModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const totalNum = parseFloat(totalStr);
-    if (!fechaInput || !detalle.trim() || !Number.isFinite(totalNum) || totalNum < 0) {
+    const parsedTotal = parseFloat(totalStr);
+    if (!fechaInput || !detalle.trim()) {
+      setFormError('Completá la fecha y el detalle de la operación.');
       return;
     }
+    if (!Number.isFinite(parsedTotal) || parsedTotal < 0) {
+      setFormError('Ingresá un monto total válido mayor o igual a 0.');
+      return;
+    }
+
+    const totalNum = roundCurrency(parsedTotal);
+    const totalChanged = Math.abs(totalNum - (Number(sale.total) || 0)) > 0.01;
+    const metodoChanged = metodo !== sale.metodo_pago;
 
     const originalPrefix = String(sale.fecha || '')
       .substring(0, 16)
@@ -1134,6 +1210,11 @@ export function EditSaleModal({
       total: totalNum,
       editado: new Date().toISOString(),
     };
+    if (totalChanged || metodoChanged) {
+      nextSale.descuento = 0;
+      nextSale.paga_con = totalNum;
+      nextSale.vuelto = 0;
+    }
     if (detalle.trim() !== sale.detalle) {
       nextSale.items = [];
     }
@@ -1143,7 +1224,7 @@ export function EditSaleModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="bg-teal-600 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
+        <div className="bg-teal-700 text-white px-5 py-4 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Pencil className="w-4 h-4 shrink-0" />
             <h2 className="text-base font-bold truncate">
@@ -1153,7 +1234,7 @@ export function EditSaleModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-teal-100 hover:text-white p-1 shrink-0"
+            className="text-white/85 hover:text-white p-1 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
@@ -1197,15 +1278,15 @@ export function EditSaleModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Método de pago
               </label>
               <select
                 value={metodo}
                 onChange={(e) => setMetodo(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-teal-600"
               >
                 <option value="Efectivo">Efectivo</option>
                 <option value="Transferencia">Transferencia</option>
@@ -1214,7 +1295,7 @@ export function EditSaleModal({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Monto total ($)
               </label>
@@ -1224,11 +1305,20 @@ export function EditSaleModal({
                 step="0.01"
                 required
                 value={totalStr}
-                onChange={(e) => setTotalStr(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
+                onChange={(e) => {
+                  setTotalStr(e.target.value);
+                  if (formError) setFormError(null);
+                }}
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-teal-600"
               />
             </div>
           </div>
+
+          {formError && (
+            <p className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              {formError}
+            </p>
+          )}
 
           <div className="rounded-xl border border-red-200 bg-red-50/40 p-3.5 space-y-2">
             <p className="text-xs font-bold text-red-700">Eliminar venta</p>
@@ -1268,13 +1358,13 @@ export function EditSaleModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold"
             >
               <Check className="w-4 h-4" />
               <span>Guardar cambios</span>

@@ -70,7 +70,7 @@ export function InventorySection({
           <button
             type="button"
             onClick={onAddProduct}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors max-w-full"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors max-w-full"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>Nuevo Repuesto</span>
@@ -100,13 +100,13 @@ export function InventorySection({
       {/* Filters */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-12 gap-3 min-w-0">
         <div className="md:col-span-7 relative min-w-0">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar por código de barras o nombre de repuesto..."
-            className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
+            className="w-full min-w-0 pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-teal-600"
           />
         </div>
 
@@ -163,7 +163,7 @@ export function InventorySection({
                     <td className="py-3.5 px-4 text-right tabular-nums whitespace-nowrap">
                       <span
                         className={`font-bold ${
-                          p.stock <= 2 ? 'text-red-600' : 'text-emerald-700'
+                          p.stock <= 2 ? 'text-red-700' : 'text-emerald-700'
                         }`}
                       >
                         {p.stock} un.

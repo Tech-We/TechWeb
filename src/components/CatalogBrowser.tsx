@@ -123,13 +123,13 @@ export function CatalogBrowser({
       <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-3.5 min-w-0">
         <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center min-w-0">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar producto, repuesto o código..."
-              className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 bg-white/80 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600"
+              className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 bg-white/80 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-teal-600"
             />
           </div>
 
@@ -177,7 +177,7 @@ export function CatalogBrowser({
       {/* Product Grid */}
       {filtered.length === 0 ? (
         <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-slate-200/80 py-14 px-6 text-center space-y-2">
-          <Package className="w-10 h-10 text-slate-300 mx-auto" />
+          <Package className="w-10 h-10 text-slate-400 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">
             No hay productos que coincidan con tu búsqueda.
           </p>
@@ -208,7 +208,7 @@ export function CatalogBrowser({
                       <span className="font-semibold text-teal-700 truncate min-w-0">
                         {item.categoria}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-400 shrink-0 max-w-[45%] truncate">
+                      <span className="font-mono text-[11px] text-slate-500 shrink-0 max-w-[45%] truncate">
                         #{item.codigo}
                       </span>
                     </div>
@@ -220,20 +220,20 @@ export function CatalogBrowser({
                     <div className="flex items-center gap-1.5 text-xs font-medium min-w-0">
                       {outOfStock ? (
                         <>
-                          <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                          <XCircle className="w-3.5 h-3.5 text-red-700 shrink-0" />
                           <span className="text-red-700">Sin stock por el momento</span>
                         </>
                       ) : lowStock ? (
                         <>
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          <span className="text-amber-700">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                          <span className="text-amber-800">
                             Últimas {item.stock}{' '}
                             {item.stock === 1 ? 'unidad' : 'unidades'}
                           </span>
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                           <span className="text-emerald-700">
                             Disponible ({item.stock} un.)
                           </span>
@@ -244,7 +244,7 @@ export function CatalogBrowser({
 
                   <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
                     <div className="min-w-0">
-                      <span className="block text-[11px] font-medium text-slate-400">
+                      <span className="block text-[11px] font-medium text-slate-500">
                         Precio
                       </span>
                       <span className="text-xl font-extrabold text-slate-900 tabular-nums break-words">
@@ -256,7 +256,7 @@ export function CatalogBrowser({
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 max-w-full"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 max-w-full"
                     >
                       <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>Consultar</span>
@@ -286,7 +286,7 @@ export function CatalogBrowser({
                 token === 'ellipsis' ? (
                   <span
                     key={`ellipsis-${idx}`}
-                    className="w-8 h-9 inline-flex items-center justify-center text-xs font-semibold text-slate-400 select-none"
+                    className="w-8 h-9 inline-flex items-center justify-center text-xs font-semibold text-slate-500 select-none"
                   >
                     ...
                   </span>

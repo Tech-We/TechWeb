@@ -51,7 +51,7 @@ export function PWAInstallButton({
           onClick={handleClick}
           className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold transition-colors cursor-pointer"
         >
-          <Smartphone className="w-4 h-4 shrink-0 text-teal-600" />
+          <Smartphone className="w-4 h-4 shrink-0 text-teal-700" />
           <span>Instalar app para usar sin internet</span>
         </button>
       )}
@@ -66,7 +66,7 @@ export function PWAInstallButton({
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
                 aria-label="Cerrar"
               >
                 <X className="w-4 h-4" />
@@ -114,7 +114,7 @@ export function OfflineIndicator() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-4 z-[55] max-w-[calc(100vw-2rem)] flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg border border-amber-400/50 print:hidden"
+      className="fixed bottom-4 left-4 z-[55] max-w-[calc(100vw-2rem)] flex items-center gap-2 rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white shadow-lg border border-amber-500/50 print:hidden"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
       <span className="truncate">Sin internet · Modo offline activo</span>
