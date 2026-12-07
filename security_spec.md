@@ -6,7 +6,7 @@
 3. **Repair Orders (`/users/{userId}/reparaciones/{repairId}`)**: Every repair order belongs to `/users/{userId}` and requires `estado` to be one of `'En Reparación' | 'Listo para Entregar' | 'Retirado'` and non-negative numeric amounts. `id`, `n_orden`, `ownerUid`, and `createdAt` are immutable after creation.
 4. **Sale Records (`/users/{userId}/historial/{saleId}`)**: Every sale belongs to `/users/{userId}`. Optional `items` list is bounded to `<= 100` entries of map type with strict key validation. All string fields enforce explicit `.size()` limits. `n_recibo`, `ownerUid`, and `createdAt` are immutable after creation.
 5. **Public Catalog Metadata (`/catalogos/{catalogId}`)**: Sanitized storefront info (`ownerUid`, `storeName`, `address`, `contact`, timestamps) — contains zero user emails or internal metrics. Direct `get` is permitted by valid `catalogId`; blanket `list` is denied. Only `isVerifiedOwner(catalogId)` (`email_verified == true`) may write.
-6. **Public Catalog Items (`/catalogos/{catalogId}/items/{itemId}`)**: Sanitized customer product entries (`ownerUid`, `codigo`, `nombre`, `categoria`, `precio`, `stock`, timestamps) — internal wholesale `costo` is strictly forbidden via `hasOnly`. Customers may `get` or `list` scoped to `catalogId` (`resource.data.ownerUid == catalogId`). Only `isVerifiedOwner(catalogId)` with valid parent `/catalogos/{catalogId}` may create, update, or delete.
+6. **Public Catalog Items (`/catalogos/{catalogId}/items/{itemId}`)**: Sanitized customer product entries (`ownerUid`, `codigo`, `nombre`, `categoria`, `precio`, `stock`, optional `imagen`, timestamps) — internal wholesale `costo` is strictly forbidden via `hasOnly`. Optional `imagen` (also allowed on `Product`) is capped at `200000` chars and strictly restricted to empty string, `https://...` URLs (`<= 1998` chars), or raster `data:image/(jpeg|png|webp);base64,...` strings (no `javascript:`, `http://`, or `image/svg+xml`). Customers may `get` or `list` scoped to `catalogId` (`resource.data.ownerUid == catalogId`). Only `isVerifiedOwner(catalogId)` with valid parent `/catalogos/{catalogId}` may create, update, or delete.
 
 ## 2. The "Dirty Dozen" Payloads (Expected: `PERMISSION_DENIED`)
 1. Unauthenticated `get` / `list` / `create` on `/users/uid1/productos/p1`.
@@ -23,4 +23,4 @@
 12. `get` or `list` on `/users` collection to scrape user emails (PII Blanket Read).
 13. Blanket `list` on `/catalogos` to enumerate all storefronts (Directory Scraping).
 14. `create` or `update` on `/catalogos/uid1/items/p1` containing internal `costo` field or written by `uid2` (Wholesale Cost Leak / Cross-Tenant Tampering).
-
+15. `create` or `update` product/catalog item with `imagen` exceeding 200,000 characters, `javascript:alert(1)`, `http://...`, or `data:image/svg+xml;base64,...` (Oversized Payload / Stored XSS).

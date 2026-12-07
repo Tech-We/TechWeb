@@ -24,6 +24,7 @@ import type {
 } from '../types';
 import {getActiveDb} from './firebaseClient';
 import {handleFirestoreError, OperationType} from './firestoreErrors';
+import {sanitizeProductImageValue} from './productImage';
 import {STORE_ADDRESS, STORE_CONTACT} from './thermalPrint';
 
 export const DEFAULT_CATALOG_STORE_NAME = 'TECH — Servicio Técnico Especializado';
@@ -70,6 +71,7 @@ function buildProductPayload(uid: string, p: Product, includeCreateFields: boole
     costo: Math.max(0, Number(p.costo) || 0),
     precio: Math.max(0, Number(p.precio) || 0),
     stock: Math.max(0, Number(p.stock) || 0),
+    imagen: sanitizeProductImageValue(p.imagen),
     updatedAt: serverTimestamp(),
   };
   if (includeCreateFields) {
@@ -84,12 +86,14 @@ function buildProductPayload(uid: string, p: Product, includeCreateFields: boole
 }
 
 export function sanitizeProductForPublicCatalog(p: Product): CatalogProductItem {
+  const cleanImagen = sanitizeProductImageValue(p.imagen);
   return {
     codigo: String(p.codigo).slice(0, 64),
     nombre: String(p.nombre || 'Producto').slice(0, 160),
     categoria: String(p.categoria || 'Repuestos').slice(0, 80),
     precio: Math.max(0, Number(p.precio) || 0),
     stock: Math.max(0, Number(p.stock) || 0),
+    ...(cleanImagen ? {imagen: cleanImagen} : {}),
   };
 }
 
@@ -104,6 +108,7 @@ function buildCatalogItemPayload(
     categoria: clean.categoria,
     precio: clean.precio,
     stock: clean.stock,
+    imagen: clean.imagen ?? '',
     updatedAt: serverTimestamp(),
   };
   if (includeCreateFields) {
@@ -124,7 +129,8 @@ function catalogFieldsDiffer(a: Product, b: Product): boolean {
     ca.nombre !== cb.nombre ||
     ca.categoria !== cb.categoria ||
     ca.precio !== cb.precio ||
-    ca.stock !== cb.stock
+    ca.stock !== cb.stock ||
+    (ca.imagen ?? '') !== (cb.imagen ?? '')
   );
 }
 
@@ -252,6 +258,7 @@ export async function ensureUserProfile(user: User): Promise<void> {
 }
 
 function mapDocToProduct(data: Record<string, unknown>): Product {
+  const cleanImagen = sanitizeProductImageValue(data.imagen);
   return {
     codigo: String(data.codigo ?? ''),
     nombre: String(data.nombre ?? ''),
@@ -259,6 +266,7 @@ function mapDocToProduct(data: Record<string, unknown>): Product {
     costo: Number(data.costo) || 0,
     precio: Number(data.precio) || 0,
     stock: Number(data.stock) || 0,
+    ...(cleanImagen ? {imagen: cleanImagen} : {}),
   };
 }
 
@@ -432,12 +440,14 @@ export function clearCatalogSyncCache(): void {
 }
 
 function mapDocToCatalogItem(data: Record<string, unknown>): CatalogProductItem {
+  const cleanImagen = sanitizeProductImageValue(data.imagen);
   return {
     codigo: String(data.codigo ?? ''),
     nombre: String(data.nombre ?? ''),
     categoria: String(data.categoria ?? 'Repuestos'),
     precio: Math.max(0, Number(data.precio) || 0),
     stock: Math.max(0, Number(data.stock) || 0),
+    ...(cleanImagen ? {imagen: cleanImagen} : {}),
   };
 }
 
@@ -578,7 +588,8 @@ export async function syncFullPublicCatalog(
           existingItem.nombre !== cleanDesired.nombre ||
           existingItem.categoria !== cleanDesired.categoria ||
           existingItem.precio !== cleanDesired.precio ||
-          existingItem.stock !== cleanDesired.stock
+          existingItem.stock !== cleanDesired.stock ||
+          (existingItem.imagen ?? '') !== (cleanDesired.imagen ?? '')
         ) {
           ops.push({
             kind: 'update',

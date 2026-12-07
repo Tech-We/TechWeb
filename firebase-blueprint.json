@@ -81,6 +81,12 @@
           "type": "number",
           "description": "Available units in stock."
         },
+        "imagen": {
+          "type": "string",
+          "description": "Optional safe HTTPS image URL or compressed raster data URL (JPEG/PNG/WebP) for the customer catalog.",
+          "maxLength": 200000,
+          "pattern": "^(|https://[^\\s]+|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -363,6 +369,12 @@
         "stock": {
           "type": "number",
           "description": "Available units in stock."
+        },
+        "imagen": {
+          "type": "string",
+          "description": "Optional sanitized product image URL or compressed raster data URL displayed in the public catalog.",
+          "maxLength": 200000,
+          "pattern": "^(|https://[^\\s]+|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$"
         },
         "createdAt": {
           "type": "string",

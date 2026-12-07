@@ -59,6 +59,7 @@ export function CatalogBrowser({
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('TODAS');
   const [currentPage, setCurrentPage] = useState(1);
+  const [brokenImages, setBrokenImages] = useState<Record<string, string>>({});
 
   const normalizedItems = useMemo(
     () =>
@@ -194,73 +195,100 @@ export function CatalogBrowser({
               const waText = `Hola! Quiero consultar por "${item.nombre}" que vi en el catálogo.`;
               const waHref = buildCatalogWhatsAppUrl(contact, waText);
 
+              const hasValidImage =
+                Boolean(item.imagen) && brokenImages[item.codigo] !== item.imagen;
+
               return (
                 <article
                   key={item.codigo}
-                  className={`bg-white/88 backdrop-blur-md rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0 overflow-hidden transition-all duration-150 ${
+                  className={`group bg-white/88 backdrop-blur-md rounded-2xl border flex flex-col min-w-0 overflow-hidden transition-all duration-150 ${
                     outOfStock
                       ? 'border-slate-200/80 opacity-80'
                       : 'border-slate-200/85 hover:-translate-y-0.5 hover:shadow-md hover:border-teal-500/45'
                   }`}
                 >
-                  <div className="space-y-2.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2 text-xs min-w-0">
-                      <span className="font-semibold text-teal-700 truncate min-w-0">
-                        {item.categoria}
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-500 shrink-0 max-w-[45%] truncate">
-                        #{item.codigo}
-                      </span>
-                    </div>
-
-                    <h3 className="text-base font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
-                      {item.nombre}
-                    </h3>
-
-                    <div className="flex items-center gap-1.5 text-xs font-medium min-w-0">
-                      {outOfStock ? (
-                        <>
-                          <XCircle className="w-3.5 h-3.5 text-red-700 shrink-0" />
-                          <span className="text-red-700">Sin stock por el momento</span>
-                        </>
-                      ) : lowStock ? (
-                        <>
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                          <span className="text-amber-800">
-                            Últimas {item.stock}{' '}
-                            {item.stock === 1 ? 'unidad' : 'unidades'}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                          <span className="text-emerald-700">
-                            Disponible ({item.stock} un.)
-                          </span>
-                        </>
-                      )}
-                    </div>
+                  <div className="aspect-[4/3] w-full bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 border-b border-slate-100 overflow-hidden flex items-center justify-center shrink-0">
+                    {hasValidImage ? (
+                      <img
+                        src={item.imagen}
+                        alt={item.nombre}
+                        loading="lazy"
+                        onError={() =>
+                          setBrokenImages((prev) => ({
+                            ...prev,
+                            [item.codigo]: item.imagen ?? '',
+                          }))
+                        }
+                        className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-1.5 text-slate-400 px-4 text-center">
+                        <Package className="w-8 h-8 stroke-[1.5]" />
+                        <span className="text-[11px] font-medium">Sin imagen</span>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
-                    <div className="min-w-0">
-                      <span className="block text-[11px] font-medium text-slate-500">
-                        Precio
-                      </span>
-                      <span className="text-xl font-extrabold text-slate-900 tabular-nums break-words">
-                        {formatARS(item.precio)}
-                      </span>
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4 min-w-0">
+                    <div className="space-y-2.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                        <span className="font-semibold text-teal-700 truncate min-w-0">
+                          {item.categoria}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 shrink-0 max-w-[45%] truncate">
+                          #{item.codigo}
+                        </span>
+                      </div>
+
+                      <h3 className="text-base font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
+                        {item.nombre}
+                      </h3>
+
+                      <div className="flex items-center gap-1.5 text-xs font-medium min-w-0">
+                        {outOfStock ? (
+                          <>
+                            <XCircle className="w-3.5 h-3.5 text-red-700 shrink-0" />
+                            <span className="text-red-700">Sin stock por el momento</span>
+                          </>
+                        ) : lowStock ? (
+                          <>
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                            <span className="text-amber-800">
+                              Últimas {item.stock}{' '}
+                              {item.stock === 1 ? 'unidad' : 'unidades'}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                            <span className="text-emerald-700">
+                              Disponible ({item.stock} un.)
+                            </span>
+                          </>
+                        )}
+                      </div>
                     </div>
 
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 max-w-full"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Consultar</span>
-                    </a>
+                    <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+                      <div className="min-w-0">
+                        <span className="block text-[11px] font-medium text-slate-500">
+                          Precio
+                        </span>
+                        <span className="text-xl font-extrabold text-slate-900 tabular-nums break-words">
+                          {formatARS(item.precio)}
+                        </span>
+                      </div>
+
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 max-w-full"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>Consultar</span>
+                      </a>
+                    </div>
                   </div>
                 </article>
               );

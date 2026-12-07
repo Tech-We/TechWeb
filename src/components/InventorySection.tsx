@@ -1,5 +1,13 @@
 import {useMemo, useState} from 'react';
-import {Search, FileSpreadsheet, Plus, Pencil, Trash2, BookOpen} from 'lucide-react';
+import {
+  Search,
+  FileSpreadsheet,
+  Plus,
+  Pencil,
+  Trash2,
+  BookOpen,
+  Image as ImageIcon,
+} from 'lucide-react';
 import type {Product} from '../types';
 import {formatARS} from '../utils/format';
 import {exportInventoryToExcel} from '../utils/excelExport';
@@ -24,6 +32,7 @@ export function InventorySection({
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('TODAS');
   const [exporting, setExporting] = useState(false);
+  const [brokenImages, setBrokenImages] = useState<Record<string, string>>({});
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -155,7 +164,29 @@ export function InventorySection({
                       {p.codigo}
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-slate-900 max-w-xs break-words [overflow-wrap:anywhere]">
-                      {p.nombre}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
+                          {p.imagen && brokenImages[p.codigo] !== p.imagen ? (
+                            <img
+                              src={p.imagen}
+                              alt={p.nombre}
+                              loading="lazy"
+                              onError={() =>
+                                setBrokenImages((prev) => ({
+                                  ...prev,
+                                  [p.codigo]: p.imagen ?? '',
+                                }))
+                              }
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <ImageIcon className="w-4 h-4 text-slate-300" />
+                          )}
+                        </div>
+                        <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                          {p.nombre}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
                       {p.categoria}

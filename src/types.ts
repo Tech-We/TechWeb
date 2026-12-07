@@ -26,6 +26,7 @@ export interface Product {
   costo: number;
   precio: number;
   stock: number;
+  imagen?: string;
 }
 
 export interface RepairOrder {
@@ -113,4 +114,5 @@ export interface CatalogProductItem {
   categoria: string;
   precio: number;
   stock: number;
+  imagen?: string;
 }

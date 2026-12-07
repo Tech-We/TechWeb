@@ -17,6 +17,7 @@ import {
   getLocalDateTimeStr,
   roundCurrency,
 } from './utils/format';
+import {sanitizeProductImageValue} from './utils/productImage';
 import type {User} from 'firebase/auth';
 import {
   Sidebar,
@@ -137,6 +138,7 @@ function sanitizeImportedDataset(raw: {
     const codigo = String(p.codigo ?? '').trim().slice(0, 64);
     if (!codigo || prodSeen.has(codigo.toLowerCase())) continue;
     prodSeen.add(codigo.toLowerCase());
+    const cleanImagen = sanitizeProductImageValue(p.imagen);
     productos.push({
       codigo,
       nombre: String(p.nombre ?? 'Producto').trim().slice(0, 160) || 'Producto',
@@ -144,6 +146,7 @@ function sanitizeImportedDataset(raw: {
       costo: roundCurrency(Math.max(0, Number(p.costo) || 0)),
       precio: roundCurrency(Math.max(0, Number(p.precio) || 0)),
       stock: Math.max(0, Math.floor(Number(p.stock) || 0)),
+      ...(cleanImagen ? {imagen: cleanImagen} : {}),
     });
   }
 
@@ -958,6 +961,9 @@ export default function App() {
             costo: safeCosto,
             precio: safePrecio,
             stock: safeQty,
+            ...(sanitizeProductImageValue(product.imagen)
+              ? {imagen: sanitizeProductImageValue(product.imagen)}
+              : {}),
           },
         ];
 
@@ -1230,14 +1236,15 @@ export default function App() {
       return;
     }
 
+    const cleanImagen = sanitizeProductImageValue(product.imagen);
     const sanitizedProduct: Product = {
-      ...product,
       codigo: cleanCode,
       nombre: product.nombre.trim(),
       categoria: product.categoria.trim() || 'Repuestos',
       stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
       costo: roundCurrency(Math.max(0, Number(product.costo) || 0)),
       precio: roundCurrency(Math.max(0, Number(product.precio) || 0)),
+      ...(cleanImagen ? {imagen: cleanImagen} : {}),
     };
 
     const nextProductos = isEdit

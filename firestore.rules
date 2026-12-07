@@ -12,6 +12,16 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidImage(val) {
+      return val is string
+        && val.size() <= 200000
+        && (
+          val.size() == 0
+          || (val.size() <= 2000 && val.matches('^https://[^\\s]+$'))
+          || val.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -60,7 +70,7 @@ service cloud.firestore {
 
     function isValidProduct(data) {
       return data.keys().hasAll(['ownerUid', 'codigo', 'nombre', 'categoria', 'costo', 'precio', 'stock', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerUid', 'codigo', 'nombre', 'categoria', 'costo', 'precio', 'stock', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'codigo', 'nombre', 'categoria', 'costo', 'precio', 'stock', 'imagen', 'createdAt', 'updatedAt'])
         && data.ownerUid is string
         && data.ownerUid == request.auth.uid
         && data.codigo is string
@@ -78,6 +88,7 @@ service cloud.firestore {
         && data.precio >= 0
         && data.stock is number
         && data.stock >= 0
+        && (!('imagen' in data) || isValidImage(data.imagen))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -202,7 +213,7 @@ service cloud.firestore {
 
     function isValidCatalogItem(data, catalogId) {
       return data.keys().hasAll(['ownerUid', 'codigo', 'nombre', 'categoria', 'precio', 'stock', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerUid', 'codigo', 'nombre', 'categoria', 'precio', 'stock', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'codigo', 'nombre', 'categoria', 'precio', 'stock', 'imagen', 'createdAt', 'updatedAt'])
         && data.ownerUid is string
         && data.ownerUid == request.auth.uid
         && data.ownerUid == catalogId
@@ -219,6 +230,7 @@ service cloud.firestore {
         && data.precio >= 0
         && data.stock is number
         && data.stock >= 0
+        && (!('imagen' in data) || isValidImage(data.imagen))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -272,7 +284,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
-            || incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'categoria', 'costo', 'precio', 'stock', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'categoria', 'costo', 'precio', 'stock', 'imagen', 'updatedAt'])
           );
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
@@ -411,7 +423,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
-            || incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'categoria', 'precio', 'stock', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'categoria', 'precio', 'stock', 'imagen', 'updatedAt'])
           );
         allow delete: if isVerifiedOwner(catalogId)
           && isValidId(catalogId)

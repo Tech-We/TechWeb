@@ -15,6 +15,9 @@ import {
   Camera,
   CameraOff,
   ZoomIn,
+  Image as ImageIcon,
+  Upload,
+  Link as LinkIcon,
 } from 'lucide-react';
 import type {Html5Qrcode} from 'html5-qrcode';
 import {
@@ -33,6 +36,11 @@ import type {
   SaleRecord,
 } from '../types';
 import {formatARS, roundCurrency} from '../utils/format';
+import {
+  compressImageFileToDataUrl,
+  sanitizeProductImageValue,
+  validateExternalImageUrlInput,
+} from '../utils/productImage';
 import {
   TICKET_CSS,
   buildRepairTicketHTML,
@@ -315,16 +323,31 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
   const [stock, setStock] = useState('1');
   const [costo, setCosto] = useState('0');
   const [precio, setPrecio] = useState('0');
+  const [imagen, setImagen] = useState('');
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [previewLoadFailed, setPreviewLoadFailed] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (open) {
+      setImageError(null);
+      setImageBusy(false);
+      setPreviewLoadFailed(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       if (editingProduct) {
+        const cleanImg = sanitizeProductImageValue(editingProduct.imagen);
         setCodigo(editingProduct.codigo);
         setNombre(editingProduct.nombre);
         setCategoria(editingProduct.categoria);
         setStock(String(editingProduct.stock));
         setCosto(String(editingProduct.costo));
         setPrecio(String(editingProduct.precio));
+        setImagen(cleanImg);
+        setImageUrlInput(cleanImg.startsWith('https://') ? cleanImg : '');
       } else {
         setCodigo('');
         setNombre('');
@@ -332,15 +355,76 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
         setStock('1');
         setCosto('0');
         setPrecio('0');
+        setImagen('');
+        setImageUrlInput('');
       }
     }
   }, [open, editingProduct]);
 
   if (!open) return null;
 
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageBusy(true);
+    setImageError(null);
+    setPreviewLoadFailed(false);
+    try {
+      const compressedDataUrl = await compressImageFileToDataUrl(file);
+      setImagen(compressedDataUrl);
+      setImageUrlInput('');
+    } catch (err) {
+      setImageError(
+        err instanceof Error ? err.message : 'No se pudo cargar la imagen seleccionada.',
+      );
+    } finally {
+      setImageBusy(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleUrlInputChange = (raw: string) => {
+    setImageUrlInput(raw);
+    setImageError(null);
+    setPreviewLoadFailed(false);
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setImagen('');
+      return;
+    }
+    const validation = validateExternalImageUrlInput(trimmed);
+    if (validation.ok) {
+      setImagen(validation.value);
+    }
+  };
+
+  const handleClearImage = () => {
+    setImagen('');
+    setImageUrlInput('');
+    setImageError(null);
+    setPreviewLoadFailed(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (imageBusy) return;
     if (!codigo.trim() || !nombre.trim()) return;
+
+    let finalImagen = sanitizeProductImageValue(imagen);
+    if (imageUrlInput.trim()) {
+      const validation = validateExternalImageUrlInput(imageUrlInput);
+      if (!validation.ok) {
+        setImageError(validation.error);
+        return;
+      }
+      finalImagen = validation.value;
+    }
+
     const parsedStock = parseInt(stock || '0', 10);
     const parsedCosto = parseFloat(costo || '0');
     const parsedPrecio = parseFloat(precio || '0');
@@ -352,10 +436,13 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
         stock: Number.isFinite(parsedStock) ? Math.max(0, parsedStock) : 0,
         costo: roundCurrency(Number.isFinite(parsedCosto) ? Math.max(0, parsedCosto) : 0),
         precio: roundCurrency(Number.isFinite(parsedPrecio) ? Math.max(0, parsedPrecio) : 0),
+        ...(finalImagen ? {imagen: finalImagen} : {}),
       },
       Boolean(editingProduct),
     );
   };
+
+  const isLocalUploadedPhoto = imagen.startsWith('data:image/');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4">
@@ -465,6 +552,91 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
             </div>
           </div>
 
+          {/* Imagen para el Catálogo */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3 min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 min-w-0">
+                <ImageIcon className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                <span className="truncate">Imagen para el Catálogo (opcional)</span>
+              </span>
+              {imagen && (
+                <button
+                  type="button"
+                  onClick={handleClearImage}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:text-red-800 shrink-0 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Quitar</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-20 h-20 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0">
+                {imagen && !previewLoadFailed ? (
+                  <img
+                    src={imagen}
+                    alt={nombre || 'Vista previa'}
+                    onError={() => setPreviewLoadFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <ImageIcon className="w-6 h-6 text-slate-300" />
+                )}
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileSelected}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={imageBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-60 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                  <span className="truncate">
+                    {imageBusy ? 'Optimizando foto...' : 'Subir foto desde dispositivo'}
+                  </span>
+                </button>
+                <p className="text-[11px] text-slate-500 leading-snug">
+                  {isLocalUploadedPhoto
+                    ? 'Foto optimizada lista para sincronizar en tu catálogo.'
+                    : 'JPG, PNG o WebP (se comprime automáticamente).'}
+                </p>
+              </div>
+            </div>
+
+            <div className="relative min-w-0">
+              <LinkIcon className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="url"
+                value={imageUrlInput}
+                onChange={(e) => handleUrlInputChange(e.target.value)}
+                placeholder="O pegá un enlace https:// de la imagen..."
+                aria-label="Enlace de imagen para el catálogo"
+                className="w-full min-w-0 pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-teal-600"
+              />
+            </div>
+
+            {previewLoadFailed && imagen && (
+              <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                No se pudo previsualizar ese enlace. Verificá que sea una URL directa a la imagen.
+              </p>
+            )}
+
+            {imageError && (
+              <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                {imageError}
+              </p>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
             <button
               type="button"
@@ -475,7 +647,8 @@ export function ProductModal({open, editingProduct, onClose, onSave}: ProductMod
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold"
+              disabled={imageBusy}
+              className="px-5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold"
             >
               {editingProduct ? 'Guardar Cambios' : 'Agregar Producto'}
             </button>
