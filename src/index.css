@@ -22,6 +22,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+#qr-reader-container video,
+#pos-qr-reader video,
+#checkout-qr-reader video {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 0.5rem;
+}
+
 @media print {
   body * {
     visibility: hidden !important;

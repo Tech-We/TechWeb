@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 import {
   X,
   Wrench,
@@ -18,13 +19,17 @@ import {
   Image as ImageIcon,
   Upload,
   Link as LinkIcon,
+  SwitchCamera,
 } from 'lucide-react';
 import type {Html5Qrcode} from 'html5-qrcode';
 import {
   CLAVE_ZOOM,
   crearLectorCamara,
+  describeCameraError,
+  detenerLectorSeguro,
   iniciarMejorCamara,
   sonidoEscaneo,
+  type CameraDevice,
   type ZoomCapabilities,
 } from '../utils/camera';
 import type {
@@ -824,12 +829,16 @@ export function ScannerCheckoutModal({
 
   // Inline camera scanner state
   const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [zoomCap, setZoomCap] = useState<ZoomCapabilities | null>(null);
   const [zoomVal, setZoomVal] = useState(1);
+  const [cameras, setCameras] = useState<CameraDevice[]>([]);
+  const [activeCameraId, setActiveCameraId] = useState<string | null>(null);
   const [lastScannedCode, setLastScannedCode] = useState<string | null>(null);
 
   const checkoutCamRef = useRef<Html5Qrcode | null>(null);
+  const camSessionRef = useRef(0);
   const lastCamScanRef = useRef<{code: string; time: number}>({code: '', time: 0});
   const onAddByCodeRef = useRef(onAddByCode);
 
@@ -843,25 +852,19 @@ export function ScannerCheckoutModal({
   }, []);
 
   const stopModalCamera = async () => {
-    if (checkoutCamRef.current) {
-      try {
-        if (checkoutCamRef.current.isScanning) {
-          await checkoutCamRef.current.stop();
-        }
-        checkoutCamRef.current.clear();
-      } catch {
-        // ignore cleanup errors
-      }
-      checkoutCamRef.current = null;
-    }
+    camSessionRef.current += 1;
+    const current = checkoutCamRef.current;
+    checkoutCamRef.current = null;
+    await detenerLectorSeguro(current);
     setCameraActive(false);
+    setCameraStarting(false);
     setZoomCap(null);
   };
 
   useEffect(() => {
     if (!open || items.length === 0) {
       if (!open) {
-        stopModalCamera();
+        void stopModalCamera();
         setCameraError(null);
         setLastScannedCode(null);
       }
@@ -875,49 +878,83 @@ export function ScannerCheckoutModal({
 
   useEffect(() => {
     return () => {
-      if (checkoutCamRef.current) {
-        if (checkoutCamRef.current.isScanning) {
-          checkoutCamRef.current.stop().catch(() => undefined);
-        }
-        checkoutCamRef.current = null;
-      }
+      camSessionRef.current += 1;
+      const current = checkoutCamRef.current;
+      checkoutCamRef.current = null;
+      void detenerLectorSeguro(current);
     };
   }, []);
+
+  const startModalCamera = async (preferredDeviceId?: string | null) => {
+    const sessionId = ++camSessionRef.current;
+    await detenerLectorSeguro(checkoutCamRef.current);
+    checkoutCamRef.current = null;
+
+    flushSync(() => {
+      setCameraError(null);
+      setLastScannedCode(null);
+      setCameraStarting(true);
+      setCameraActive(true);
+      setZoomCap(null);
+    });
+
+    try {
+      const qr = await crearLectorCamara('checkout-qr-reader');
+      if (camSessionRef.current !== sessionId) {
+        await detenerLectorSeguro(qr);
+        return;
+      }
+      checkoutCamRef.current = qr;
+      const result = await iniciarMejorCamara(
+        qr,
+        (decodedText) => {
+          if (camSessionRef.current !== sessionId) return;
+          const now = Date.now();
+          if (
+            decodedText === lastCamScanRef.current.code &&
+            now - lastCamScanRef.current.time < 2000
+          ) {
+            return;
+          }
+          lastCamScanRef.current = {code: decodedText, time: now};
+          const added = onAddByCodeRef.current(decodedText);
+          const ok = added !== false;
+          sonidoEscaneo(ok);
+          setLastScannedCode(ok ? `Agregado: ${decodedText}` : `No disponible: ${decodedText}`);
+        },
+        preferredDeviceId,
+      );
+      if (camSessionRef.current !== sessionId) {
+        await detenerLectorSeguro(qr);
+        checkoutCamRef.current = null;
+        return;
+      }
+      setZoomCap(result.zoom);
+      if (result.zoom) setZoomVal(result.zoom.valor);
+      setCameras(result.cameras);
+      setActiveCameraId(result.activeCameraId);
+      setCameraStarting(false);
+    } catch (err) {
+      if (camSessionRef.current !== sessionId) return;
+      await stopModalCamera();
+      setCameraError(describeCameraError(err));
+    }
+  };
 
   const toggleModalCamera = async () => {
     if (cameraActive) {
       await stopModalCamera();
       return;
     }
+    await startModalCamera();
+  };
 
-    setCameraError(null);
-    setLastScannedCode(null);
-    setCameraActive(true);
-
-    try {
-      const qr = await crearLectorCamara('checkout-qr-reader');
-      checkoutCamRef.current = qr;
-      const zoom = await iniciarMejorCamara(qr, (decodedText) => {
-        const now = Date.now();
-        if (
-          decodedText === lastCamScanRef.current.code &&
-          now - lastCamScanRef.current.time < 2000
-        ) {
-          return;
-        }
-        lastCamScanRef.current = {code: decodedText, time: now};
-        const added = onAddByCodeRef.current(decodedText);
-        const ok = added !== false;
-        sonidoEscaneo(ok);
-        setLastScannedCode(ok ? `Agregado: ${decodedText}` : `No disponible: ${decodedText}`);
-      });
-      setZoomCap(zoom);
-      if (zoom) setZoomVal(zoom.valor);
-    } catch {
-      await stopModalCamera();
-      setCameraError(
-        'No se pudo acceder a la cámara. Verificá los permisos o ingresá el código manualmente.',
-      );
+  const handleSwitchModalCamera = async () => {
+    if (cameras.length <= 1 || cameraStarting) return;
+    const currentIdx = cameras.findIndex((c) => c.id === activeCameraId);
+    const nextCamera = cameras[(currentIdx + 1) % cameras.length];
+    if (nextCamera) {
+      await startModalCamera(nextCamera.id);
     }
   };
 
@@ -1064,8 +1101,11 @@ export function ScannerCheckoutModal({
               <div className="rounded-xl bg-slate-900 text-white p-3 space-y-2 min-w-0 overflow-hidden">
                 <div
                   id="checkout-qr-reader"
-                  className="w-full max-w-sm mx-auto overflow-hidden rounded-lg"
+                  className="w-full min-h-[200px] max-w-sm mx-auto overflow-hidden rounded-lg bg-slate-950"
                 />
+                {cameraStarting && (
+                  <p className="text-xs text-teal-300 text-center">Iniciando cámara...</p>
+                )}
                 {zoomCap && (
                   <div className="flex items-center gap-2 max-w-sm mx-auto text-xs min-w-0">
                     <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -1092,13 +1132,25 @@ export function ScannerCheckoutModal({
                       ? lastScannedCode
                       : 'Apuntá al código: cada lectura se suma sin cerrar esta ventana.'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={stopModalCamera}
-                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0"
-                  >
-                    Detener cámara
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {cameras.length > 1 && !cameraStarting && (
+                      <button
+                        type="button"
+                        onClick={handleSwitchModalCamera}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold cursor-pointer"
+                      >
+                        <SwitchCamera className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                        <span>Cambiar</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={stopModalCamera}
+                      className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0"
+                    >
+                      Detener cámara
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

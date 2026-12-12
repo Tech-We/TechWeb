@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 import {
   ArrowDownToLine,
   ShoppingCart,
@@ -9,6 +10,7 @@ import {
   ZoomIn,
   Trash2,
   Receipt,
+  SwitchCamera,
 } from 'lucide-react';
 import type {Html5Qrcode} from 'html5-qrcode';
 import type {Product} from '../types';
@@ -16,7 +18,11 @@ import {formatARS} from '../utils/format';
 import {
   CLAVE_ZOOM,
   crearLectorCamara,
+  describeCameraError,
+  detenerLectorSeguro,
   iniciarMejorCamara,
+  sonidoEscaneo,
+  type CameraDevice,
   type ZoomCapabilities,
 } from '../utils/camera';
 import type {ScannerCartLine} from './Modals';
@@ -29,7 +35,7 @@ interface ScannerSectionProps {
   productos: Product[];
   scannerCart: ScannerCartLine[];
   onStockEntry: (product: Product, addQuantity: number) => void;
-  onAddScannerSaleItem: (prod: Product) => void;
+  onAddScannerSaleItem: (prod: Product) => boolean | void;
   onOpenScannerConfirm: () => void;
   onClearScannerCart: () => void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
@@ -50,9 +56,12 @@ export function ScannerSection({
 }: ScannerSectionProps) {
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [zoomCap, setZoomCap] = useState<ZoomCapabilities | null>(null);
   const [zoomVal, setZoomVal] = useState(1);
+  const [cameras, setCameras] = useState<CameraDevice[]>([]);
+  const [activeCameraId, setActiveCameraId] = useState<string | null>(null);
 
   const [formVisible, setFormVisible] = useState(false);
   const [codigo, setCodigo] = useState('');
@@ -64,14 +73,16 @@ export function ScannerSection({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scannerInstanceRef = useRef<Html5Qrcode | null>(null);
+  const camSessionRef = useRef(0);
+  const scanLockRef = useRef(false);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, [mode]);
 
-  const handleBarcodeLookup = (rawCode: string) => {
+  const handleBarcodeLookup = (rawCode: string): boolean => {
     const clean = rawCode.trim();
-    if (!clean) return;
+    if (!clean) return false;
 
     const existing = productos.find(
       (p) => p.codigo.toLowerCase() === clean.toLowerCase(),
@@ -92,20 +103,29 @@ export function ScannerSection({
       }
       setCantidad('1');
       setFormVisible(true);
+      return true;
     } else {
       if (!existing) {
         onNotify('error', `Producto con código "${clean}" no encontrado en inventario.`);
-        return;
+        return false;
       }
       if (existing.stock <= 0) {
         onNotify('error', `El producto "${existing.nombre}" no tiene stock disponible.`);
-        return;
+        return false;
       }
-      onAddScannerSaleItem(existing);
-      setBarcodeInput('');
-      inputRef.current?.focus();
+      const added = onAddScannerSaleItem(existing);
+      if (added !== false) {
+        setBarcodeInput('');
+        inputRef.current?.focus();
+      }
+      return added !== false;
     }
   };
+
+  const handleLookupRef = useRef(handleBarcodeLookup);
+  useEffect(() => {
+    handleLookupRef.current = handleBarcodeLookup;
+  });
 
   useEffect(() => {
     if (prefillCode) {
@@ -116,57 +136,90 @@ export function ScannerSection({
   }, [prefillCode]);
 
   const stopCamera = async () => {
-    if (scannerInstanceRef.current) {
-      try {
-        if (scannerInstanceRef.current.isScanning) {
-          await scannerInstanceRef.current.stop();
-        }
-        scannerInstanceRef.current.clear();
-      } catch {
-        // ignore cleanup error
-      }
-      scannerInstanceRef.current = null;
-    }
+    camSessionRef.current += 1;
+    const current = scannerInstanceRef.current;
+    scannerInstanceRef.current = null;
+    await detenerLectorSeguro(current);
     setCameraActive(false);
+    setCameraStarting(false);
     setZoomCap(null);
   };
 
   useEffect(() => {
     return () => {
-      if (scannerInstanceRef.current) {
-        if (scannerInstanceRef.current.isScanning) {
-          scannerInstanceRef.current.stop().catch(() => undefined);
-        }
-        scannerInstanceRef.current = null;
-      }
+      camSessionRef.current += 1;
+      const current = scannerInstanceRef.current;
+      scannerInstanceRef.current = null;
+      void detenerLectorSeguro(current);
     };
   }, []);
+
+  const startCameraWithDevice = async (preferredDeviceId?: string | null) => {
+    const sessionId = ++camSessionRef.current;
+    scanLockRef.current = false;
+
+    await detenerLectorSeguro(scannerInstanceRef.current);
+    scannerInstanceRef.current = null;
+
+    flushSync(() => {
+      setCameraError(null);
+      setCameraStarting(true);
+      setCameraActive(true);
+      setZoomCap(null);
+    });
+
+    try {
+      const qr = await crearLectorCamara('qr-reader-container');
+      if (camSessionRef.current !== sessionId) {
+        await detenerLectorSeguro(qr);
+        return;
+      }
+      scannerInstanceRef.current = qr;
+      const result = await iniciarMejorCamara(
+        qr,
+        (decodedText) => {
+          if (scanLockRef.current || camSessionRef.current !== sessionId) return;
+          scanLockRef.current = true;
+          setBarcodeInput(decodedText);
+          const ok = handleLookupRef.current(decodedText);
+          sonidoEscaneo(ok);
+          void stopCamera();
+        },
+        preferredDeviceId,
+      );
+      if (camSessionRef.current !== sessionId) {
+        await detenerLectorSeguro(qr);
+        scannerInstanceRef.current = null;
+        return;
+      }
+      setZoomCap(result.zoom);
+      if (result.zoom) setZoomVal(result.zoom.valor);
+      setCameras(result.cameras);
+      setActiveCameraId(result.activeCameraId);
+      setCameraStarting(false);
+    } catch (err) {
+      if (camSessionRef.current !== sessionId) return;
+      await stopCamera();
+      const friendly = describeCameraError(err);
+      setCameraError(friendly);
+      onNotify('error', friendly);
+    }
+  };
 
   const toggleCamera = async () => {
     if (cameraActive) {
       await stopCamera();
       return;
     }
+    await startCameraWithDevice();
+  };
 
-    setCameraError(null);
-    setCameraActive(true);
-
-    try {
-      const qr = await crearLectorCamara('qr-reader-container');
-      scannerInstanceRef.current = qr;
-      const zoom = await iniciarMejorCamara(qr, (decodedText) => {
-        setBarcodeInput(decodedText);
-        stopCamera();
-        handleBarcodeLookup(decodedText);
-      });
-      setZoomCap(zoom);
-      if (zoom) setZoomVal(zoom.valor);
-    } catch {
-      await stopCamera();
-      setCameraError(
-        'No se pudo acceder a la cámara. Verificá los permisos del navegador o usá pistola USB / ingreso manual.',
-      );
-      onNotify('error', 'No se pudo iniciar la cámara para escanear.');
+  const handleSwitchCamera = async () => {
+    if (cameras.length <= 1 || cameraStarting) return;
+    const currentIdx = cameras.findIndex((c) => c.id === activeCameraId);
+    const nextCamera = cameras[(currentIdx + 1) % cameras.length];
+    if (nextCamera) {
+      await startCameraWithDevice(nextCamera.id);
     }
   };
 
@@ -355,7 +408,13 @@ export function ScannerSection({
           {cameraActive && (
             <div className="lg:col-span-5 min-w-0 w-full">
               <div className="rounded-xl bg-slate-950 border border-slate-700 p-3 text-center space-y-2.5 min-w-0 overflow-hidden">
-                <div id="qr-reader-container" className="w-full max-w-full overflow-hidden rounded-lg" />
+                <div
+                  id="qr-reader-container"
+                  className="w-full min-h-[220px] max-w-full overflow-hidden rounded-lg bg-slate-900"
+                />
+                {cameraStarting && (
+                  <p className="text-xs text-teal-300">Iniciando cámara...</p>
+                )}
                 {zoomCap && (
                   <div className="flex items-center gap-2 text-xs text-slate-200 pt-1 min-w-0">
                     <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -374,6 +433,18 @@ export function ScannerSection({
                         {zoomVal.toFixed(1)}x
                       </span>
                     </div>
+                  </div>
+                )}
+                {cameras.length > 1 && !cameraStarting && (
+                  <div className="flex justify-center pt-0.5">
+                    <button
+                      type="button"
+                      onClick={handleSwitchCamera}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
+                    >
+                      <SwitchCamera className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                      <span>Cambiar lente / cámara</span>
+                    </button>
                   </div>
                 )}
               </div>

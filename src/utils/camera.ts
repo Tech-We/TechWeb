@@ -15,6 +15,77 @@ export interface ZoomCapabilities {
   valor: number;
 }
 
+export interface CameraStartResult {
+  zoom: ZoomCapabilities | null;
+  cameras: CameraDevice[];
+  activeCameraId: string | null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isFatalPermissionOrContextError(err: unknown): boolean {
+  const msg = String(
+    err instanceof Error ? `${err.name} ${err.message}` : err ?? '',
+  ).toLowerCase();
+  return (
+    msg.includes('notallowed') ||
+    msg.includes('permissiondenied') ||
+    msg.includes('permission denied') ||
+    msg.includes('permission dismissed') ||
+    msg.includes('securityerror') ||
+    msg.includes('insecure') ||
+    msg.includes('only secure origins')
+  );
+}
+
+export function describeCameraError(err: unknown): string {
+  const raw = String(
+    err instanceof Error ? `${err.name}: ${err.message}` : err ?? '',
+  ).toLowerCase();
+
+  if (
+    raw.includes('notallowed') ||
+    raw.includes('permissiondenied') ||
+    raw.includes('permission denied') ||
+    raw.includes('permission dismissed')
+  ) {
+    return 'Permiso de cámara denegado. Habilitá el acceso a la cámara desde el ícono de candado/ajustes del navegador y volvé a intentar.';
+  }
+  if (
+    raw.includes('insecure') ||
+    raw.includes('only secure origins') ||
+    raw.includes('securityerror') ||
+    (typeof window !== 'undefined' && !window.isSecureContext)
+  ) {
+    return 'El navegador requiere una conexión segura (HTTPS) para abrir la cámara.';
+  }
+  if (
+    raw.includes('notfound') ||
+    raw.includes('devicesnotfound') ||
+    raw.includes('requested device not found') ||
+    raw.includes('no camera')
+  ) {
+    return 'No se detectó ninguna cámara disponible en este dispositivo.';
+  }
+  if (
+    raw.includes('notreadable') ||
+    raw.includes('trackstart') ||
+    raw.includes('could not start video source') ||
+    raw.includes('in use')
+  ) {
+    return 'La cámara está ocupada por otra aplicación o pestaña. Cerrala e intentá nuevamente.';
+  }
+  if (raw.includes('overconstrained') || raw.includes('constraint')) {
+    return 'La cámara del dispositivo no aceptó la configuración de video. Probá cambiar de cámara o usar ingreso manual.';
+  }
+  if (raw.includes('not supported') || raw.includes('mediadevices')) {
+    return 'Este navegador no habilita la cámara en esta vista. Probá abrir en Chrome o Safari.';
+  }
+  return 'No se pudo acceder a la cámara. Verificá los permisos del navegador o usá pistola USB / ingreso manual.';
+}
+
 export function puntuarCamara(label: string, index: number): number {
   const lower = (label || '').toLowerCase();
   let score = 0;
@@ -73,43 +144,129 @@ export function puntuarCamara(label: string, index: number): number {
   return score;
 }
 
-export async function elegirMejorCamara(): Promise<CameraDevice | null> {
-  const devices = await Html5Qrcode.getCameras();
-  if (!devices || devices.length === 0) return null;
-
-  const ranked = devices
+function rankCameras(rawDevices: Array<{id: string; label?: string}>): CameraDevice[] {
+  return rawDevices
+    .filter((d) => typeof d.id === 'string' && d.id.trim().length > 0)
     .map((d, idx) => ({
       device: {
         id: d.id,
-        label: d.label || `Cámara ${idx + 1}`,
+        label: d.label?.trim() || `Cámara ${idx + 1}`,
       },
       score: puntuarCamara(d.label || '', idx),
     }))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.device);
+}
 
-  return ranked[0].device;
+async function listCamerasWithoutOpeningStream(): Promise<CameraDevice[]> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) {
+    return [];
+  }
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoInputs = devices
+      .filter((d) => d.kind === 'videoinput' && d.deviceId && d.label)
+      .map((d) => ({id: d.deviceId, label: d.label}));
+    return rankCameras(videoInputs);
+  } catch {
+    return [];
+  }
+}
+
+export async function listarCamarasOrdenadas(): Promise<CameraDevice[]> {
+  const alreadyPermitted = await listCamerasWithoutOpeningStream();
+  if (alreadyPermitted.length > 0) {
+    return alreadyPermitted;
+  }
+  const devices = await Html5Qrcode.getCameras();
+  return rankCameras(devices || []);
+}
+
+export async function elegirMejorCamara(): Promise<CameraDevice | null> {
+  const ranked = await listarCamarasOrdenadas();
+  return ranked.length > 0 ? ranked[0] : null;
 }
 
 export async function crearLectorCamara(elementId: string): Promise<Html5Qrcode> {
-  return new Html5Qrcode(elementId);
+  if (!document.getElementById(elementId)) {
+    throw new Error(`Contenedor de cámara "${elementId}" no encontrado.`);
+  }
+  return new Html5Qrcode(elementId, false);
+}
+
+export async function detenerLectorSeguro(lector: Html5Qrcode | null): Promise<void> {
+  if (!lector) return;
+  try {
+    if (lector.isScanning) {
+      await lector.stop();
+    }
+  } catch {
+    // ignore stop error
+  }
+  try {
+    lector.clear();
+  } catch {
+    // ignore clear error
+  }
 }
 
 export async function iniciarMejorCamara(
   lector: Html5Qrcode,
   onDecode: (decodedText: string) => void,
-): Promise<ZoomCapabilities | null> {
+  preferredDeviceId?: string | null,
+): Promise<CameraStartResult> {
   try {
     localStorage.removeItem(LEGACY_CLAVE_CAMARA);
   } catch {
     // ignore storage access issues
   }
 
-  const bestCamera = await elegirMejorCamara().catch(() => null);
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.mediaDevices ||
+    typeof navigator.mediaDevices.getUserMedia !== 'function'
+  ) {
+    throw new Error(
+      typeof window !== 'undefined' && !window.isSecureContext
+        ? 'insecure context'
+        : 'mediaDevices not supported',
+    );
+  }
+
+  // Check if labels are already available without opening a temporary probe stream
+  let cameras = await listCamerasWithoutOpeningStream();
+  let usedProbeStream = false;
+
+  if (cameras.length === 0) {
+    try {
+      const devices = await Html5Qrcode.getCameras();
+      cameras = rankCameras(devices || []);
+      usedProbeStream = true;
+    } catch (enumErr) {
+      if (isFatalPermissionOrContextError(enumErr)) {
+        throw enumErr;
+      }
+      cameras = [];
+    }
+  }
+
+  // Give mobile/desktop drivers a brief window to release the temporary getCameras() probe stream
+  if (usedProbeStream) {
+    await sleep(140);
+  }
+
+  const preferredCamera = preferredDeviceId
+    ? cameras.find((c) => c.id === preferredDeviceId) ?? null
+    : null;
+  const bestCamera = preferredCamera ?? cameras[0] ?? null;
 
   const scanOptions = {
     fps: 12,
-    qrbox: {width: 250, height: 150},
-    aspectRatio: 1.5,
+    qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+      const width = Math.max(120, Math.min(320, Math.floor(viewfinderWidth * 0.82)));
+      const height = Math.max(75, Math.min(190, Math.floor(viewfinderHeight * 0.56)));
+      return {width, height};
+    },
   };
 
   const handleSuccess = (decodedText: string) => {
@@ -117,53 +274,87 @@ export async function iniciarMejorCamara(
   };
   const handleError = () => undefined;
 
+  type StartAttempt = {
+    source: string | MediaTrackConstraints;
+    config: Parameters<Html5Qrcode['start']>[1];
+    cameraId: string | null;
+  };
+
+  const attempts: StartAttempt[] = [];
+
   if (bestCamera) {
-    try {
-      await lector.start(
-        bestCamera.id,
-        {
-          ...scanOptions,
-          videoConstraints: {
-            deviceId: {exact: bestCamera.id},
-            width: {ideal: 1920},
-            height: {ideal: 1080},
-          },
+    attempts.push({
+      source: bestCamera.id,
+      config: {
+        ...scanOptions,
+        videoConstraints: {
+          deviceId: {exact: bestCamera.id},
+          width: {ideal: 1280},
+          height: {ideal: 720},
         },
-        handleSuccess,
-        handleError,
-      );
-    } catch {
-      await lector.start(
-        {deviceId: {exact: bestCamera.id}},
-        scanOptions,
-        handleSuccess,
-        handleError,
-      );
-    }
-  } else {
+      },
+      cameraId: bestCamera.id,
+    });
+    attempts.push({
+      source: bestCamera.id,
+      config: scanOptions,
+      cameraId: bestCamera.id,
+    });
+  }
+
+  attempts.push({
+    source: {facingMode: 'environment'},
+    config: {
+      ...scanOptions,
+      videoConstraints: {
+        facingMode: {ideal: 'environment'},
+        width: {ideal: 1280},
+        height: {ideal: 720},
+      },
+    },
+    cameraId: null,
+  });
+  attempts.push({
+    source: {facingMode: 'environment'},
+    config: scanOptions,
+    cameraId: null,
+  });
+  attempts.push({
+    source: {facingMode: 'user'},
+    config: scanOptions,
+    cameraId: null,
+  });
+
+  let started = false;
+  let lastError: unknown = null;
+  let resolvedCameraId: string | null = null;
+
+  for (const attempt of attempts) {
     try {
-      await lector.start(
-        {facingMode: 'environment'},
-        {
-          ...scanOptions,
-          videoConstraints: {
-            facingMode: {ideal: 'environment'},
-            width: {ideal: 1920},
-            height: {ideal: 1080},
-          },
-        },
-        handleSuccess,
-        handleError,
-      );
-    } catch {
-      await lector.start(
-        {facingMode: 'environment'},
-        scanOptions,
-        handleSuccess,
-        handleError,
-      );
+      await lector.start(attempt.source, attempt.config, handleSuccess, handleError);
+      started = true;
+      resolvedCameraId = attempt.cameraId;
+      break;
+    } catch (err) {
+      lastError = err;
+      await detenerLectorSeguro(lector);
+      if (isFatalPermissionOrContextError(err)) {
+        throw err;
+      }
+      await sleep(80);
     }
   }
+
+  if (!started) {
+    throw lastError ?? new Error('Unable to start camera');
+  }
+
+  if (cameras.length === 0) {
+    cameras = await listCamerasWithoutOpeningStream();
+  }
+
+  let activeCameraId = resolvedCameraId;
+  let zoomCap: ZoomCapabilities | null = null;
 
   try {
     const capabilities = lector.getRunningTrackCapabilities() as unknown as {
@@ -172,7 +363,12 @@ export async function iniciarMejorCamara(
     };
     const settings = lector.getRunningTrackSettings() as unknown as {
       zoom?: number;
+      deviceId?: string;
     };
+
+    if (settings?.deviceId && !activeCameraId) {
+      activeCameraId = settings.deviceId;
+    }
 
     if (
       Array.isArray(capabilities?.focusMode) &&
@@ -210,7 +406,7 @@ export async function iniciarMejorCamara(
           .catch(() => undefined);
       }
 
-      return {
+      zoomCap = {
         min: safeMin,
         max: zoom.max,
         step,
@@ -221,7 +417,11 @@ export async function iniciarMejorCamara(
     // Capabilities unsupported on this device/browser
   }
 
-  return null;
+  return {
+    zoom: zoomCap,
+    cameras,
+    activeCameraId,
+  };
 }
 
 export function sonidoEscaneo(ok = true): void {

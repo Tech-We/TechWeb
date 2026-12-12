@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 import {
   ScanBarcode,
   Search,
@@ -13,6 +14,7 @@ import {
   CameraOff,
   CornerDownLeft,
   ZoomIn,
+  SwitchCamera,
 } from 'lucide-react';
 import type {Html5Qrcode} from 'html5-qrcode';
 import type {CartItem, PaymentMethod, Product, RepairOrder} from '../types';
@@ -20,8 +22,11 @@ import {formatARS, roundCurrency} from '../utils/format';
 import {
   CLAVE_ZOOM,
   crearLectorCamara,
+  describeCameraError,
+  detenerLectorSeguro,
   iniciarMejorCamara,
   sonidoEscaneo,
+  type CameraDevice,
   type ZoomCapabilities,
 } from '../utils/camera';
 
@@ -60,11 +65,16 @@ export function PosSection({
 
   // Camera state
   const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [zoomCap, setZoomCap] = useState<ZoomCapabilities | null>(null);
   const [zoomVal, setZoomVal] = useState(1);
+  const [cameras, setCameras] = useState<CameraDevice[]>([]);
+  const [activeCameraId, setActiveCameraId] = useState<string | null>(null);
 
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   const posCameraRef = useRef<Html5Qrcode | null>(null);
+  const camSessionRef = useRef(0);
   const lastCamScanRef = useRef<{code: string; time: number}>({code: '', time: 0});
   const usbBufferRef = useRef<{buf: string; lastTime: number}>({buf: '', lastTime: 0});
   const cartRef = useRef<CartItem[]>(cart);
@@ -280,6 +290,11 @@ export function PosSection({
     [productos, reparaciones, addProductToCart, addRepairToCart, onNotify],
   );
 
+  const processBarcodePOSRef = useRef(processBarcodePOS);
+  useEffect(() => {
+    processBarcodePOSRef.current = processBarcodePOS;
+  }, [processBarcodePOS]);
+
   // Global USB barcode wedge listener when POS is active and no modal/input has focus
   useEffect(() => {
     const onDocKeyDown = (e: KeyboardEvent) => {
@@ -317,19 +332,76 @@ export function PosSection({
   }, [modalOpen, processBarcodePOS]);
 
   const stopCameraPOS = async () => {
-    if (posCameraRef.current) {
-      try {
-        if (posCameraRef.current.isScanning) {
-          await posCameraRef.current.stop();
-        }
-        posCameraRef.current.clear();
-      } catch {
-        // ignore
-      }
-      posCameraRef.current = null;
-    }
+    camSessionRef.current += 1;
+    const current = posCameraRef.current;
+    posCameraRef.current = null;
+    await detenerLectorSeguro(current);
     setCameraActive(false);
+    setCameraStarting(false);
     setZoomCap(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      camSessionRef.current += 1;
+      const current = posCameraRef.current;
+      posCameraRef.current = null;
+      void detenerLectorSeguro(current);
+    };
+  }, []);
+
+  const startCameraPOS = async (preferredDeviceId?: string | null) => {
+    const sessionId = ++camSessionRef.current;
+    await detenerLectorSeguro(posCameraRef.current);
+    posCameraRef.current = null;
+
+    flushSync(() => {
+      setCameraError(null);
+      setCameraStarting(true);
+      setCameraActive(true);
+      setZoomCap(null);
+    });
+
+    try {
+      const qr = await crearLectorCamara('pos-qr-reader');
+      if (camSessionRef.current !== sessionId) {
+        await detenerLectorSeguro(qr);
+        return;
+      }
+      posCameraRef.current = qr;
+      const result = await iniciarMejorCamara(
+        qr,
+        (decodedText) => {
+          if (camSessionRef.current !== sessionId) return;
+          const now = Date.now();
+          if (
+            decodedText === lastCamScanRef.current.code &&
+            now - lastCamScanRef.current.time < 2000
+          ) {
+            return;
+          }
+          lastCamScanRef.current = {code: decodedText, time: now};
+          processBarcodePOSRef.current(decodedText);
+        },
+        preferredDeviceId,
+      );
+      if (camSessionRef.current !== sessionId) {
+        await detenerLectorSeguro(qr);
+        posCameraRef.current = null;
+        return;
+      }
+      setZoomCap(result.zoom);
+      if (result.zoom) setZoomVal(result.zoom.valor);
+      setCameras(result.cameras);
+      setActiveCameraId(result.activeCameraId);
+      setCameraStarting(false);
+    } catch (err) {
+      if (camSessionRef.current !== sessionId) return;
+      await stopCameraPOS();
+      const friendly = describeCameraError(err);
+      setCameraError(friendly);
+      onNotify('error', friendly);
+    }
   };
 
   const toggleCameraPOS = async () => {
@@ -337,27 +409,15 @@ export function PosSection({
       await stopCameraPOS();
       return;
     }
+    await startCameraPOS();
+  };
 
-    setCameraActive(true);
-    try {
-      const qr = await crearLectorCamara('pos-qr-reader');
-      posCameraRef.current = qr;
-      const zoom = await iniciarMejorCamara(qr, (decodedText) => {
-        const now = Date.now();
-        if (
-          decodedText === lastCamScanRef.current.code &&
-          now - lastCamScanRef.current.time < 2000
-        ) {
-          return;
-        }
-        lastCamScanRef.current = {code: decodedText, time: now};
-        processBarcodePOS(decodedText);
-      });
-      setZoomCap(zoom);
-      if (zoom) setZoomVal(zoom.valor);
-    } catch {
-      await stopCameraPOS();
-      onNotify('error', 'No se pudo iniciar la cámara del Punto de Venta.');
+  const handleSwitchCameraPOS = async () => {
+    if (cameras.length <= 1 || cameraStarting) return;
+    const currentIdx = cameras.findIndex((c) => c.id === activeCameraId);
+    const nextCamera = cameras[(currentIdx + 1) % cameras.length];
+    if (nextCamera) {
+      await startCameraPOS(nextCamera.id);
     }
   };
 
@@ -570,8 +630,11 @@ export function PosSection({
               <div className="rounded-xl bg-slate-900 text-white p-3 space-y-2 min-w-0 overflow-hidden">
                 <div
                   id="pos-qr-reader"
-                  className="w-full max-w-sm mx-auto overflow-hidden rounded-lg"
+                  className="w-full min-h-[220px] max-w-sm mx-auto overflow-hidden rounded-lg bg-slate-950"
                 />
+                {cameraStarting && (
+                  <p className="text-xs text-teal-300 text-center">Iniciando cámara...</p>
+                )}
                 {zoomCap && (
                   <div className="flex items-center gap-2 max-w-sm mx-auto text-xs min-w-0">
                     <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -593,15 +656,33 @@ export function PosSection({
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 pt-1">
                   <span className="min-w-0 break-words">Apunte al código: cada lectura se suma al carrito.</span>
-                  <button
-                    type="button"
-                    onClick={stopCameraPOS}
-                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0 cursor-pointer"
-                  >
-                    Cerrar cámara
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {cameras.length > 1 && !cameraStarting && (
+                      <button
+                        type="button"
+                        onClick={handleSwitchCameraPOS}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold cursor-pointer"
+                      >
+                        <SwitchCamera className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                        <span>Cambiar</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={stopCameraPOS}
+                      className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0 cursor-pointer"
+                    >
+                      Cerrar cámara
+                    </button>
+                  </div>
                 </div>
               </div>
+            )}
+
+            {cameraError && (
+              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {cameraError}
+              </p>
             )}
 
             {lastScanStatus && (
