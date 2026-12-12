@@ -71,6 +71,7 @@ export function PosSection({
   const [zoomVal, setZoomVal] = useState(1);
   const [cameras, setCameras] = useState<CameraDevice[]>([]);
   const [activeCameraId, setActiveCameraId] = useState<string | null>(null);
+  const [canSwitchCamera, setCanSwitchCamera] = useState(false);
 
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   const posCameraRef = useRef<Html5Qrcode | null>(null);
@@ -339,6 +340,7 @@ export function PosSection({
     setCameraActive(false);
     setCameraStarting(false);
     setZoomCap(null);
+    setCanSwitchCamera(false);
   };
 
   useEffect(() => {
@@ -394,6 +396,7 @@ export function PosSection({
       if (result.zoom) setZoomVal(result.zoom.valor);
       setCameras(result.cameras);
       setActiveCameraId(result.activeCameraId);
+      setCanSwitchCamera(result.canSwitchCamera);
       setCameraStarting(false);
     } catch (err) {
       if (camSessionRef.current !== sessionId) return;
@@ -657,7 +660,7 @@ export function PosSection({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 pt-1">
                   <span className="min-w-0 break-words">Apunte al código: cada lectura se suma al carrito.</span>
                   <div className="flex items-center gap-2 shrink-0">
-                    {cameras.length > 1 && !cameraStarting && (
+                    {canSwitchCamera && cameras.length > 1 && !cameraStarting && (
                       <button
                         type="button"
                         onClick={handleSwitchCameraPOS}

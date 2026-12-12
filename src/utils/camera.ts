@@ -19,6 +19,34 @@ export interface CameraStartResult {
   zoom: ZoomCapabilities | null;
   cameras: CameraDevice[];
   activeCameraId: string | null;
+  canSwitchCamera: boolean;
+}
+
+export function esDispositivoMovil(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isMobileUa =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isIpadOs = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+  const coarsePointer =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    (navigator.maxTouchPoints || 0) > 0;
+  return isMobileUa || isIpadOs || coarsePointer;
+}
+
+function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1)
+  );
+}
+
+function isFrontCameraLabel(label: string): boolean {
+  return /\b(front|user|selfie|frontal|facetime)\b/i.test(label || '');
 }
 
 function sleep(ms: number): Promise<void> {
@@ -67,7 +95,9 @@ export function describeCameraError(err: unknown): string {
     raw.includes('requested device not found') ||
     raw.includes('no camera')
   ) {
-    return 'No se detectó ninguna cámara disponible en este dispositivo.';
+    return esDispositivoMovil()
+      ? 'No se detectó la cámara trasera principal en este dispositivo.'
+      : 'No se detectó ninguna cámara disponible en este dispositivo.';
   }
   if (
     raw.includes('notreadable') ||
@@ -78,7 +108,9 @@ export function describeCameraError(err: unknown): string {
     return 'La cámara está ocupada por otra aplicación o pestaña. Cerrala e intentá nuevamente.';
   }
   if (raw.includes('overconstrained') || raw.includes('constraint')) {
-    return 'La cámara del dispositivo no aceptó la configuración de video. Probá cambiar de cámara o usar ingreso manual.';
+    return esDispositivoMovil()
+      ? 'No se pudo iniciar la cámara trasera principal con la configuración actual.'
+      : 'La cámara del dispositivo no aceptó la configuración de video. Probá cambiar de cámara o usar ingreso manual.';
   }
   if (raw.includes('not supported') || raw.includes('mediadevices')) {
     return 'Este navegador no habilita la cámara en esta vista. Probá abrir en Chrome o Safari.';
@@ -91,22 +123,25 @@ export function puntuarCamara(label: string, index: number): number {
   let score = 0;
 
   // Strongly reject front/selfie/FaceTime cameras
-  if (/\b(front|user|selfie|frontal|facetime)\b/i.test(lower)) {
+  if (isFrontCameraLabel(lower)) {
     score -= 1000;
   }
 
   // Strongly reject ultra-wide / gran angular lenses (0.5x / 0.6x)
-  if (
-    /ultra[\s_-]*wide|ultrawide|gran[\s_-]*angular|super[\s_-]*wide|fisheye|\b0\.[56]x?\b/i.test(
+  const isUltraWide =
+    /ultra[\s_-]*wide|ultrawide|gran[\s_-]*angular|super[\s_-]*wide|fisheye|\b0\.[0-9]x?\b/i.test(
       lower,
-    )
-  ) {
+    );
+  if (isUltraWide) {
     score -= 700;
+  } else if (/\bwide\b/i.test(lower)) {
+    // On mobile, "wide" (without ultra/super) denotes the 1x primary rear lens
+    score += 70;
   }
 
   // Strongly reject auxiliary macro, depth, ToF, IR, or monochrome sensors
   if (
-    /\b(macro|depth|profundidad|tof|bokeh|infrared|ir|monochrome|mono)\b/i.test(
+    /\b(macro|depth|profundidad|tof|bokeh|infrared|ir|monochrome|mono|aux|auxiliary)\b/i.test(
       lower,
     )
   ) {
@@ -114,7 +149,7 @@ export function puntuarCamara(label: string, index: number): number {
   }
 
   // Deprioritize telephoto lenses (poor close-range focus for barcodes)
-  if (/telephoto|\btele\b|periscope|\b(3|5|10)x\b/i.test(lower)) {
+  if (/telephoto|\btele\b|periscope|\b(2|3|5|10)x\b/i.test(lower)) {
     score -= 250;
   }
 
@@ -125,7 +160,7 @@ export function puntuarCamara(label: string, index: number): number {
 
   // Primary rear lens indicators (iOS Triple/Dual/Back Camera & Android Camera2 ID 0)
   if (
-    /\b(main|principal|primary|standard|triple\s*camera|dual\s*camera|back\s*camera|rear\s*camera)\b/i.test(
+    /\b(main|principal|primary|standard|1x|triple\s*camera|dual\s*camera|back\s*camera|rear\s*camera)\b/i.test(
       lower,
     )
   ) {
@@ -133,7 +168,7 @@ export function puntuarCamara(label: string, index: number): number {
   }
 
   // On Android Camera2 API, camera2 0 is the primary 1x sensor; IDs 2+ are auxiliary lenses
-  if (/\b(camera2?\s*0|cam\s*0|id\s*0)\b/i.test(lower)) {
+  if (/\b(camera2?\s*0|cam\s*0|id\s*0)\b/i.test(lower) || /(?:^|\s)0(?:,|\s|$)/.test(lower)) {
     score += 180;
   } else if (/\bcamera2?\s*[2-9]\b/i.test(lower)) {
     score -= 140;
@@ -233,11 +268,16 @@ export async function iniciarMejorCamara(
     );
   }
 
+  const mobile = esDispositivoMovil();
+  const ios = isIOSDevice();
+
   // Check if labels are already available without opening a temporary probe stream
   let cameras = await listCamerasWithoutOpeningStream();
   let usedProbeStream = false;
 
-  if (cameras.length === 0) {
+  // On Android/desktop, if labels aren't unlocked yet, probe via getCameras() to distinguish camera2 0 vs auxiliary lenses.
+  // On iOS, skip probe stream (which often wakes front camera) and rely on exact 'environment' constraint directly.
+  if (cameras.length === 0 && !ios) {
     try {
       const devices = await Html5Qrcode.getCameras();
       cameras = rankCameras(devices || []);
@@ -255,10 +295,16 @@ export async function iniciarMejorCamara(
     await sleep(140);
   }
 
-  const preferredCamera = preferredDeviceId
-    ? cameras.find((c) => c.id === preferredDeviceId) ?? null
-    : null;
-  const bestCamera = preferredCamera ?? cameras[0] ?? null;
+  // On mobile devices, strictly allow only rear primary-capable cameras (never front/selfie)
+  const mobileEligibleCameras = mobile
+    ? cameras.filter((c) => !isFrontCameraLabel(c.label) && puntuarCamara(c.label, 0) > 0)
+    : cameras;
+
+  const preferredCamera =
+    !mobile && preferredDeviceId
+      ? cameras.find((c) => c.id === preferredDeviceId) ?? null
+      : null;
+  const bestCamera = preferredCamera ?? mobileEligibleCameras[0] ?? null;
 
   const scanOptions = {
     fps: 12,
@@ -302,28 +348,54 @@ export async function iniciarMejorCamara(
     });
   }
 
-  attempts.push({
-    source: {facingMode: 'environment'},
-    config: {
-      ...scanOptions,
-      videoConstraints: {
-        facingMode: {ideal: 'environment'},
-        width: {ideal: 1280},
-        height: {ideal: 720},
+  if (mobile) {
+    // Strictly lock mobile to the rear main camera ('environment') — never fall back to 'user' selfie camera
+    attempts.push({
+      source: {facingMode: {exact: 'environment'}},
+      config: {
+        ...scanOptions,
+        videoConstraints: {
+          facingMode: {exact: 'environment'},
+          width: {ideal: 1280},
+          height: {ideal: 720},
+        },
       },
-    },
-    cameraId: null,
-  });
-  attempts.push({
-    source: {facingMode: 'environment'},
-    config: scanOptions,
-    cameraId: null,
-  });
-  attempts.push({
-    source: {facingMode: 'user'},
-    config: scanOptions,
-    cameraId: null,
-  });
+      cameraId: null,
+    });
+    attempts.push({
+      source: {facingMode: {exact: 'environment'}},
+      config: scanOptions,
+      cameraId: null,
+    });
+    attempts.push({
+      source: {facingMode: 'environment'},
+      config: scanOptions,
+      cameraId: null,
+    });
+  } else {
+    attempts.push({
+      source: {facingMode: 'environment'},
+      config: {
+        ...scanOptions,
+        videoConstraints: {
+          facingMode: {ideal: 'environment'},
+          width: {ideal: 1280},
+          height: {ideal: 720},
+        },
+      },
+      cameraId: null,
+    });
+    attempts.push({
+      source: {facingMode: 'environment'},
+      config: scanOptions,
+      cameraId: null,
+    });
+    attempts.push({
+      source: {facingMode: 'user'},
+      config: scanOptions,
+      cameraId: null,
+    });
+  }
 
   let started = false;
   let lastError: unknown = null;
@@ -421,6 +493,7 @@ export async function iniciarMejorCamara(
     zoom: zoomCap,
     cameras,
     activeCameraId,
+    canSwitchCamera: !mobile && cameras.length > 1,
   };
 }
 

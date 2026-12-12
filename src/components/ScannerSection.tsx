@@ -62,6 +62,7 @@ export function ScannerSection({
   const [zoomVal, setZoomVal] = useState(1);
   const [cameras, setCameras] = useState<CameraDevice[]>([]);
   const [activeCameraId, setActiveCameraId] = useState<string | null>(null);
+  const [canSwitchCamera, setCanSwitchCamera] = useState(false);
 
   const [formVisible, setFormVisible] = useState(false);
   const [codigo, setCodigo] = useState('');
@@ -143,6 +144,7 @@ export function ScannerSection({
     setCameraActive(false);
     setCameraStarting(false);
     setZoomCap(null);
+    setCanSwitchCamera(false);
   };
 
   useEffect(() => {
@@ -196,6 +198,7 @@ export function ScannerSection({
       if (result.zoom) setZoomVal(result.zoom.valor);
       setCameras(result.cameras);
       setActiveCameraId(result.activeCameraId);
+      setCanSwitchCamera(result.canSwitchCamera);
       setCameraStarting(false);
     } catch (err) {
       if (camSessionRef.current !== sessionId) return;
@@ -435,7 +438,7 @@ export function ScannerSection({
                     </div>
                   </div>
                 )}
-                {cameras.length > 1 && !cameraStarting && (
+                {canSwitchCamera && cameras.length > 1 && !cameraStarting && (
                   <div className="flex justify-center pt-0.5">
                     <button
                       type="button"

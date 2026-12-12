@@ -835,6 +835,7 @@ export function ScannerCheckoutModal({
   const [zoomVal, setZoomVal] = useState(1);
   const [cameras, setCameras] = useState<CameraDevice[]>([]);
   const [activeCameraId, setActiveCameraId] = useState<string | null>(null);
+  const [canSwitchCamera, setCanSwitchCamera] = useState(false);
   const [lastScannedCode, setLastScannedCode] = useState<string | null>(null);
 
   const checkoutCamRef = useRef<Html5Qrcode | null>(null);
@@ -859,6 +860,7 @@ export function ScannerCheckoutModal({
     setCameraActive(false);
     setCameraStarting(false);
     setZoomCap(null);
+    setCanSwitchCamera(false);
   };
 
   useEffect(() => {
@@ -933,6 +935,7 @@ export function ScannerCheckoutModal({
       if (result.zoom) setZoomVal(result.zoom.valor);
       setCameras(result.cameras);
       setActiveCameraId(result.activeCameraId);
+      setCanSwitchCamera(result.canSwitchCamera);
       setCameraStarting(false);
     } catch (err) {
       if (camSessionRef.current !== sessionId) return;
@@ -1133,7 +1136,7 @@ export function ScannerCheckoutModal({
                       : 'Apuntá al código: cada lectura se suma sin cerrar esta ventana.'}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    {cameras.length > 1 && !cameraStarting && (
+                    {canSwitchCamera && cameras.length > 1 && !cameraStarting && (
                       <button
                         type="button"
                         onClick={handleSwitchModalCamera}
