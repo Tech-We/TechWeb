@@ -936,6 +936,7 @@ export default function App() {
     const safeCosto = roundCurrency(Math.max(0, Number(product.costo) || 0));
     const safePrecio = roundCurrency(Math.max(0, Number(product.precio) || 0));
     const cleanCode = product.codigo.trim();
+    const cleanImagen = sanitizeProductImageValue(product.imagen);
     const existing = productos.find(
       (p) => p.codigo.toLowerCase() === cleanCode.toLowerCase(),
     );
@@ -943,12 +944,13 @@ export default function App() {
       ? productos.map((p) =>
           p.codigo === existing.codigo
             ? {
-                ...p,
+                codigo: existing.codigo,
                 nombre: product.nombre.trim() || p.nombre,
                 categoria: product.categoria.trim() || 'Repuestos',
                 costo: safeCosto,
                 precio: safePrecio,
                 stock: Math.max(0, (Number(p.stock) || 0) + safeQty),
+                ...(cleanImagen ? {imagen: cleanImagen} : {}),
               }
             : p,
         )
@@ -961,9 +963,7 @@ export default function App() {
             costo: safeCosto,
             precio: safePrecio,
             stock: safeQty,
-            ...(sanitizeProductImageValue(product.imagen)
-              ? {imagen: sanitizeProductImageValue(product.imagen)}
-              : {}),
+            ...(cleanImagen ? {imagen: cleanImagen} : {}),
           },
         ];
 

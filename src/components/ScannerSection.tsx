@@ -26,6 +26,7 @@ import {
   type ZoomCapabilities,
 } from '../utils/camera';
 import type {ScannerCartLine} from './Modals';
+import {ProductImageField, useProductImageField} from './ProductImageField';
 
 interface ScannerSectionProps {
   mode: 'ENTRADA' | 'VENTA';
@@ -71,6 +72,20 @@ export function ScannerSection({
   const [costo, setCosto] = useState('0');
   const [precio, setPrecio] = useState('0');
   const [cantidad, setCantidad] = useState('1');
+  const {
+    imagen,
+    imageUrlInput,
+    imageBusy,
+    imageError,
+    previewLoadFailed,
+    setPreviewLoadFailed,
+    fileInputRef,
+    resetImage,
+    handleFileSelected,
+    handleUrlInputChange,
+    handleClearImage,
+    validateImageForSubmit,
+  } = useProductImageField();
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scannerInstanceRef = useRef<Html5Qrcode | null>(null);
@@ -96,11 +111,13 @@ export function ScannerSection({
         setCategoria(existing.categoria || 'Repuestos');
         setCosto(String(existing.costo));
         setPrecio(String(existing.precio));
+        resetImage(existing.imagen || '');
       } else {
         setNombre('');
         setCategoria('Repuestos');
         setCosto('0');
         setPrecio('0');
+        resetImage('');
       }
       setCantidad('1');
       setFormVisible(true);
@@ -247,6 +264,7 @@ export function ScannerSection({
 
   const handleConfirmEntry = (e: React.FormEvent) => {
     e.preventDefault();
+    if (imageBusy) return;
     const cleanCode = codigo.trim();
     if (!cleanCode) {
       onNotify('error', 'El código del producto no puede estar vacío.');
@@ -256,6 +274,9 @@ export function ScannerSection({
       onNotify('error', 'Ingresá el nombre del repuesto o producto.');
       return;
     }
+    const imgCheck = validateImageForSubmit();
+    if (!imgCheck.ok) return;
+
     const parsedQty = parseInt(cantidad || '1', 10);
     const qty = Math.max(1, Number.isFinite(parsedQty) ? parsedQty : 1);
     const parsedCosto = parseFloat(costo || '0');
@@ -268,9 +289,11 @@ export function ScannerSection({
         costo: Math.max(0, Number.isFinite(parsedCosto) ? parsedCosto : 0),
         precio: Math.max(0, Number.isFinite(parsedPrecio) ? parsedPrecio : 0),
         stock: qty,
+        ...(imgCheck.imagen ? {imagen: imgCheck.imagen} : {}),
       },
       qty,
     );
+    resetImage('');
     setFormVisible(false);
     setBarcodeInput('');
     inputRef.current?.focus();
@@ -297,6 +320,7 @@ export function ScannerSection({
           onClick={() => {
             onChangeMode('ENTRADA');
             setFormVisible(false);
+            resetImage('');
           }}
           className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center cursor-pointer ${
             mode === 'ENTRADA'
@@ -313,6 +337,7 @@ export function ScannerSection({
           onClick={() => {
             onChangeMode('VENTA');
             setFormVisible(false);
+            resetImage('');
           }}
           className={`flex items-center justify-center gap-2.5 py-3.5 px-4 sm:px-5 rounded-xl text-sm font-bold transition-colors border min-w-0 text-center cursor-pointer ${
             mode === 'VENTA'
@@ -571,6 +596,22 @@ export function ScannerSection({
             </div>
           </div>
 
+          {/* Imagen opcional para el Catálogo */}
+          <ProductImageField
+            productName={nombre}
+            helperNote="Opcional: podés cargarla ahora o agregarla más adelante desde Inventario."
+            imagen={imagen}
+            imageUrlInput={imageUrlInput}
+            imageBusy={imageBusy}
+            imageError={imageError}
+            previewLoadFailed={previewLoadFailed}
+            fileInputRef={fileInputRef}
+            onPreviewError={() => setPreviewLoadFailed(true)}
+            onFileSelected={handleFileSelected}
+            onUrlInputChange={handleUrlInputChange}
+            onClearImage={handleClearImage}
+          />
+
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2 border-t border-slate-100 min-w-0">
             <div className="w-full sm:w-40 min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -588,14 +629,18 @@ export function ScannerSection({
             <div className="flex flex-wrap items-center justify-end gap-2.5 w-full sm:w-auto">
               <button
                 type="button"
-                onClick={() => setFormVisible(false)}
+                onClick={() => {
+                  setFormVisible(false);
+                  resetImage('');
+                }}
                 className="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors cursor-pointer"
+                disabled={imageBusy}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Check className="w-4 h-4 shrink-0" />
                 <span>Confirmar Ingreso</span>
